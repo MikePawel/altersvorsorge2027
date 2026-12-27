@@ -111,6 +111,8 @@ export type Endabrechnung = {
   spitzensteuersatzAb: number;
   steuerAufDepotGesamt: number;
   auszahlplanNettoGesamt: number;
+  erstattungBehalten: number;
+  gesamtZurueck: number;
   foerderungVomStaat: number;
   staatNetto: number;
   mehrAlsEingezahlt: number;
@@ -366,6 +368,10 @@ export function berechne(eingaben: Eingaben): Ergebnis {
     auszahlung.auszahlplanRateVoll * auszahlung.auszahlplanMonate;
   const auszahlplanNettoGesamt = auszahlplanBruttoGesamt - steuerAufDepotGesamt;
   const eigeneEinzahlung = eingaben.eigenbeitrag * jahre;
+  const erstattungBehalten = eingaben.erstattungWiederanlegen
+    ? 0
+    : erstattungenGesamt;
+  const gesamtZurueck = auszahlplanNettoGesamt + erstattungBehalten;
   const foerderungVomStaat = zulagenGesamt + erstattungenGesamt;
   const zveImAlter = Math.max(
     0,
@@ -394,11 +400,13 @@ export function berechne(eingaben: Eingaben): Ergebnis {
     spitzensteuersatzAb: EST_2026.zone2Ende,
     steuerAufDepotGesamt,
     auszahlplanNettoGesamt,
+    erstattungBehalten,
+    gesamtZurueck,
     foerderungVomStaat,
     staatNetto: foerderungVomStaat - steuerAufDepotGesamt,
-    mehrAlsEingezahlt: auszahlplanNettoGesamt - eigeneEinzahlung,
+    mehrAlsEingezahlt: gesamtZurueck - eigeneEinzahlung,
     vergleichNormalesDepot: kapitalUngefoerdert,
-    vorteilGegenueberDepot: auszahlplanNettoGesamt - kapitalUngefoerdert,
+    vorteilGegenueberDepot: gesamtZurueck - kapitalUngefoerdert,
   };
 
   return {

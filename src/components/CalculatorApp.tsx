@@ -557,17 +557,21 @@ export function CalculatorApp() {
             }`}
           >
             {ergebnis.endabrechnung.vorteilGegenueberDepot >= 0
-              ? `Ja, es lohnt sich. Nach Steuer bleiben ${formatEuro(ergebnis.endabrechnung.auszahlplanNettoGesamt)}.`
-              : `Gegenüber einem normalen Depot bleibt ein Minus. Nach Steuer bleiben ${formatEuro(ergebnis.endabrechnung.auszahlplanNettoGesamt)}.`}
+              ? `Ja, es lohnt sich. Nach Steuer bleiben ${formatEuro(ergebnis.endabrechnung.gesamtZurueck)}.`
+              : `Gegenüber einem normalen Depot bleibt ein Minus. Nach Steuer bleiben ${formatEuro(ergebnis.endabrechnung.gesamtZurueck)}.`}
           </p>
           <p className="mt-2 text-sm leading-6 text-ink-soft">
-            Das sind {formatEuro(ergebnis.endabrechnung.mehrAlsEingezahlt)} mehr
-            als du selbst eingezahlt hast. Gegenüber demselben eigenen Geld in
-            einem normalen Depot:{" "}
+            {ergebnis.endabrechnung.mehrAlsEingezahlt >= 0
+              ? `Das sind ${formatEuro(ergebnis.endabrechnung.mehrAlsEingezahlt)} mehr als du selbst eingezahlt hast.`
+              : `Das sind ${formatEuro(Math.abs(ergebnis.endabrechnung.mehrAlsEingezahlt))} weniger als du selbst eingezahlt hast.`}{" "}
+            Gegenüber demselben eigenen Geld in einem normalen Depot:{" "}
             {ergebnis.endabrechnung.vorteilGegenueberDepot >= 0 ? "Plus" : "Minus"}{" "}
             {formatEuro(Math.abs(ergebnis.endabrechnung.vorteilGegenueberDepot))}
-            . Die spätere Steuer fällt auf die ganze Auszahlung, inklusive
-            Zinsen.
+            . Die spätere Steuer fällt auf die ganze Auszahlung, also auf deine
+            Einzahlungen, die Zulagen und die Zinsen.
+            {ergebnis.endabrechnung.erstattungBehalten > 0
+              ? ` Die ${formatEuro(ergebnis.endabrechnung.erstattungBehalten)} Steuererstattung hast du schon während der Ansparzeit bekommen. Sie steckt in den ${formatEuro(ergebnis.endabrechnung.gesamtZurueck)}. Aus dem Vertrag selbst kommen nach Steuer ${formatEuro(ergebnis.endabrechnung.auszahlplanNettoGesamt)}.`
+              : " Die Steuererstattung liegt schon im Vertrag, weil sie wieder angelegt wurde."}
           </p>
         </div>
       </section>
@@ -670,8 +674,11 @@ export function CalculatorApp() {
             {formatEuro(ergebnis.endabrechnung.zulagen)} Zulagen im Vertrag und{" "}
             {formatEuro(ergebnis.erstattungenGesamt)} Steuererstattung. Nach
             Steuer bleiben aus dem Auszahlplan etwa{" "}
-            {formatEuro(ergebnis.endabrechnung.auszahlplanNettoGesamt)}. Selbst
-            eingezahlt hast du {formatEuro(ergebnis.endabrechnung.eingezahlt)}.
+            {formatEuro(ergebnis.endabrechnung.auszahlplanNettoGesamt)}
+            {ergebnis.endabrechnung.erstattungBehalten > 0
+              ? `, zusammen mit der behaltenen Erstattung ${formatEuro(ergebnis.endabrechnung.gesamtZurueck)}`
+              : ""}
+            . Selbst eingezahlt hast du {formatEuro(ergebnis.endabrechnung.eingezahlt)}.
             Dasselbe eigene Geld in einem normalen Depot läge mit{" "}
             {eingaben.auszahlungsbeginn} nach Abgeltungsteuer bei etwa{" "}
             {formatEuro(ergebnis.endabrechnung.vergleichNormalesDepot)}. Im
