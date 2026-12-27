@@ -1,4 +1,9 @@
-import { BUNDESLAENDER, FOERDERUNG, type BundeslandId } from "./constants";
+import {
+  BUNDESLAENDER,
+  EST_2026,
+  FOERDERUNG,
+  type BundeslandId,
+} from "./constants";
 import {
   sonderausgabenAbzug,
   zulagenanspruch,
@@ -13,6 +18,7 @@ import {
   type JahresPunkt,
 } from "./projektion";
 import {
+  ertragsanteilLeibrente,
   grenzsteuersatz,
   rentenbesteuerungsanteil,
   schaetzeZve,
@@ -82,7 +88,32 @@ export type Ergebnis = {
   zulagenGesamt: number;
   erstattungenGesamt: number;
   renditeGesamt: number;
+  kapitalOhneReinvest: number;
+  kapitalMitReinvest: number;
   auszahlung: Auszahlungswege;
+  endabrechnung: Endabrechnung;
+};
+
+export type Endabrechnung = {
+  kapital: number;
+  eingezahlt: number;
+  zulagen: number;
+  zinsen: number;
+  zinsenInAuszahlung: number;
+  auszahlplanJahre: number;
+  auszahlplanBruttoJahr: number;
+  auszahlplanBruttoGesamt: number;
+  steuerJahr: number;
+  steuerSatzAufDepot: number;
+  zveImAlter: number;
+  spitzensteuersatzAb: number;
+  steuerAufDepotGesamt: number;
+  auszahlplanNettoGesamt: number;
+  foerderungVomStaat: number;
+  staatNetto: number;
+  mehrAlsEingezahlt: number;
+  vergleichNormalesDepot: number;
+  vorteilGegenueberDepot: number;
 };
 
 export type Auszahlungswege = {
@@ -99,10 +130,13 @@ export type Auszahlungswege = {
   mischRenteGesamt: number;
   gesetzlicheRenteMonat: number;
   steuerAuszahlungJahr: number;
+  steuerAuszahlungFolgejahr: number;
   nettoAuszahlplanMonat: number;
   steuerLeibrenteJahr: number;
+  steuerLeibrenteFolgejahr: number;
   nettoLeibrenteMonat: number;
   steuerMixJahr: number;
+  steuerMixFolgejahr: number;
   nettoMixMonat: number;
   zusammenAuszahlplanMonat: number;
   zusammenLeibrenteMonat: number;
@@ -111,6 +145,10 @@ export type Auszahlungswege = {
   nettoZusammenLeibrenteMonat: number;
   nettoZusammenMixMonat: number;
   besteuerungsanteilRente: number;
+  teilkapitalSteuer: number;
+  teilkapitalNetto: number;
+  steuerpflichtigAuszahlplanJahr: number;
+  anteilGefoerdert: number;
 };
 
 const STARTJAHR = 2027;
@@ -238,22 +276,31 @@ export function berechne(eingaben: Eingaben): Ergebnis {
     eingaben.eigenbeitrag > 0 ? gesamteFoerderung / eingaben.eigenbeitrag : 0;
 
   const jaehrlicheZulage = zulagen.grundzulage + zulagen.kinderzulage;
-  const wiederanlage = eingaben.erstattungWiederanlegen
-    ? zusaetzlicheErstattung
-    : 0;
-
-  const projektion = projiziereKapital({
+  const jahre = Math.max(0, eingaben.auszahlungsbeginn - eingaben.alter);
+  const projektionOhne = projiziereKapital({
     startAlter: eingaben.alter,
     zielAlter: eingaben.auszahlungsbeginn,
     startJahr: STARTJAHR,
-    eigenbeitrag: eingaben.eigenbeitrag + wiederanlage,
+    eigenbeitrag: eingaben.eigenbeitrag,
     jaehrlicheZulage,
     bonusEinmalig: zulagen.bonus,
     rendite: eingaben.rendite,
     kosten: eingaben.kosten,
   });
+  const projektionMit = projiziereKapital({
+    startAlter: eingaben.alter,
+    zielAlter: eingaben.auszahlungsbeginn,
+    startJahr: STARTJAHR,
+    eigenbeitrag: eingaben.eigenbeitrag + zusaetzlicheErstattung,
+    jaehrlicheZulage,
+    bonusEinmalig: zulagen.bonus,
+    rendite: eingaben.rendite,
+    kosten: eingaben.kosten,
+  });
+  const projektion = eingaben.erstattungWiederanlegen
+    ? projektionMit
+    : projektionOhne;
 
-  const jahre = Math.max(0, eingaben.auszahlungsbeginn - eingaben.alter);
   const kapitalUngefoerdert = projiziereUngefoerdert({
     jahre,
     eigenbeitrag: eingaben.eigenbeitrag,
@@ -271,12 +318,79 @@ export function berechne(eingaben: Eingaben): Ergebnis {
     0,
     kapitalMit67 - eingezahltGesamt - zulagenGesamt,
   );
+  const kapitalOhneReinvest =
+    projektionOhne.punkte[projektionOhne.punkte.length - 1]?.kapital ?? 0;
+  const kapitalMitReinvest =
+    projektionMit.punkte[projektionMit.punkte.length - 1]?.kapital ?? 0;
+  const eigenFuerToepfe = eingaben.erstattungWiederanlegen
+    ? eingaben.eigenbeitrag + zusaetzlicheErstattung
+    : eingaben.eigenbeitrag;
+  const toepfe = teileKapital({
+    jahre,
+    eigenbeitrag: eigenFuerToepfe,
+    status: eingaben.foerderstatus,
+    jaehrlicheZulage,
+    bonusEinmalig: zulagen.bonus,
+    rendite: eingaben.rendite,
+    kosten: eingaben.kosten,
+  });
+  const topfSumme = toepfe.gefoerdert + toepfe.ungefoerdert;
+  const topfSkala = topfSumme > 0 ? kapitalMit67 / topfSumme : 1;
 
   const auszahlung = berechneAuszahlung({
     kapital: kapitalMit67,
     eingaben,
     kirchensteuerSatz,
+    jahre,
+    kapitalGefoerdert: toepfe.gefoerdert * topfSkala,
+    kapitalUngefoerdert: toepfe.ungefoerdert * topfSkala,
+    ungefoerderteBeitraege: toepfe.ungefoerderteBeitraege,
   });
+
+  const auszahlplanJahre = auszahlung.auszahlplanMonate / 12;
+  const steuerSpaeter = auszahlung.steuerAuszahlungJahr;
+  const steuerFolgejahre = auszahlung.steuerAuszahlungFolgejahr;
+  const steuerAufDepotGesamt =
+    steuerSpaeter + steuerFolgejahre * Math.max(0, auszahlplanJahre - 1);
+  const auszahlplanBruttoJahr = auszahlung.auszahlplanRateVoll * 12;
+  const auszahlplanBruttoGesamt =
+    auszahlung.teilkapital +
+    auszahlung.auszahlplanRateVoll * auszahlung.auszahlplanMonate;
+  const auszahlplanNettoGesamt = auszahlplanBruttoGesamt - steuerAufDepotGesamt;
+  const eigeneEinzahlung = eingaben.eigenbeitrag * jahre;
+  const foerderungVomStaat = zulagenGesamt + erstattungenGesamt;
+  const zveImAlter = Math.max(
+    0,
+    auszahlung.gesetzlicheRenteMonat *
+      12 *
+      auszahlung.besteuerungsanteilRente +
+      auszahlung.steuerpflichtigAuszahlplanJahr -
+      102,
+  );
+  const endabrechnung: Endabrechnung = {
+    kapital: kapitalMit67,
+    eingezahlt: eigeneEinzahlung,
+    zulagen: zulagenGesamt,
+    zinsen: renditeGesamt,
+    zinsenInAuszahlung: Math.max(0, auszahlplanBruttoGesamt - kapitalMit67),
+    auszahlplanJahre,
+    auszahlplanBruttoJahr,
+    auszahlplanBruttoGesamt,
+    steuerJahr: auszahlung.steuerAuszahlungFolgejahr,
+    steuerSatzAufDepot:
+      auszahlplanBruttoJahr > 0
+        ? auszahlung.steuerAuszahlungFolgejahr / auszahlplanBruttoJahr
+        : 0,
+    zveImAlter,
+    spitzensteuersatzAb: EST_2026.zone2Ende,
+    steuerAufDepotGesamt,
+    auszahlplanNettoGesamt,
+    foerderungVomStaat,
+    staatNetto: foerderungVomStaat - steuerAufDepotGesamt,
+    mehrAlsEingezahlt: auszahlplanNettoGesamt - eigeneEinzahlung,
+    vergleichNormalesDepot: kapitalUngefoerdert,
+    vorteilGegenueberDepot: auszahlplanNettoGesamt - kapitalUngefoerdert,
+  };
 
   return {
     bruttoJahr,
@@ -310,14 +424,59 @@ export function berechne(eingaben: Eingaben): Ergebnis {
     zulagenGesamt,
     erstattungenGesamt,
     renditeGesamt,
+    kapitalOhneReinvest,
+    kapitalMitReinvest,
     auszahlung,
+    endabrechnung,
   };
+}
+
+function teileKapital(params: {
+  jahre: number;
+  eigenbeitrag: number;
+  status: Foerderstatus;
+  jaehrlicheZulage: number;
+  bonusEinmalig: number;
+  rendite: number;
+  kosten: number;
+}): {
+  gefoerdert: number;
+  ungefoerdert: number;
+  ungefoerderteBeitraege: number;
+} {
+  const nettoRendite = params.rendite - params.kosten;
+  const gefoerderterEigen =
+    params.status === "keine"
+      ? 0
+      : Math.min(params.eigenbeitrag, FOERDERUNG.sonderausgabenEigenanteil);
+  const ungefoerderterEigen = Math.max(0, params.eigenbeitrag - gefoerderterEigen);
+
+  let gefoerdert = 0;
+  let ungefoerdert = 0;
+  let ungefoerderteBeitraege = 0;
+
+  for (let i = 0; i < params.jahre; i += 1) {
+    const zulagen =
+      params.jaehrlicheZulage + (i === 0 ? params.bonusEinmalig : 0);
+    gefoerdert = Math.max(0, (gefoerdert + gefoerderterEigen + zulagen) * (1 + nettoRendite));
+    ungefoerdert = Math.max(
+      0,
+      (ungefoerdert + ungefoerderterEigen) * (1 + nettoRendite),
+    );
+    ungefoerderteBeitraege += ungefoerderterEigen;
+  }
+
+  return { gefoerdert, ungefoerdert, ungefoerderteBeitraege };
 }
 
 function berechneAuszahlung(params: {
   kapital: number;
   eingaben: Eingaben;
   kirchensteuerSatz: number;
+  jahre: number;
+  kapitalGefoerdert: number;
+  kapitalUngefoerdert: number;
+  ungefoerderteBeitraege: number;
 }): Auszahlungswege {
   const { kapital, eingaben } = params;
   const quote = Math.min(0.3, Math.max(0, eingaben.teilkapitalQuote));
@@ -350,34 +509,87 @@ function berechneAuszahlung(params: {
     gesetzlicheRenteMonat * 12 * besteuerungsanteilRente;
   const steuerNurRente = steuerlast({
     zve: Math.max(0, jahresRenteGesetzlich - 102),
-    veranlagung: "einzel",
+    veranlagung: eingaben.veranlagung,
     kirchensteuerSatz: params.kirchensteuerSatz,
   });
 
-  function steuerAufEinkommen(monatlich: number, einmalig: number) {
+  const topfSumme = params.kapitalGefoerdert + params.kapitalUngefoerdert;
+  const anteilGefoerdert =
+    topfSumme > 0 ? params.kapitalGefoerdert / topfSumme : 1;
+  const anteilUngefoerdert = 1 - anteilGefoerdert;
+  const ungGewinnAnteil =
+    params.kapitalUngefoerdert > 0
+      ? Math.max(
+          0,
+          1 - params.ungefoerderteBeitraege / params.kapitalUngefoerdert,
+        )
+      : 0;
+  const halbUnterschied = start >= 62 && params.jahre > 12;
+  const ertragsanteil = ertragsanteilLeibrente(start);
+
+  function steuerpflichtigAuszahlplan(brutto: number) {
+    const gefoerdert = brutto * anteilGefoerdert;
+    const unterschied = brutto * anteilUngefoerdert * ungGewinnAnteil;
+    return gefoerdert + (halbUnterschied ? unterschied * 0.5 : unterschied);
+  }
+
+  function steuerpflichtigLeibrente(bruttoJahr: number) {
+    return (
+      bruttoJahr * anteilGefoerdert +
+      bruttoJahr * anteilUngefoerdert * ertragsanteil
+    );
+  }
+
+  function steuerpflichtigMixJahr() {
+    return (
+      steuerpflichtigLeibrente(mischRenteFest * 12) +
+      steuerpflichtigAuszahlplan(mischRenteVariabelStart * 12)
+    );
+  }
+
+  function steuerAufEinkommen(steuerpflichtigDepot: number) {
     return steuerlast({
-      zve: Math.max(
-        0,
-        jahresRenteGesetzlich + monatlich * 12 + einmalig - 102,
-      ),
-      veranlagung: "einzel",
+      zve: Math.max(0, jahresRenteGesetzlich + steuerpflichtigDepot - 102),
+      veranlagung: eingaben.veranlagung,
       kirchensteuerSatz: params.kirchensteuerSatz,
     }).summe;
   }
 
-  function steuerAufDepot(monatlich: number, einmalig: number) {
+  function steuerAufDepot(steuerpflichtigDepot: number) {
     return Math.max(
       0,
-      steuerAufEinkommen(monatlich, einmalig) - steuerNurRente.summe,
+      steuerAufEinkommen(steuerpflichtigDepot) - steuerNurRente.summe,
     );
   }
 
-  const steuerAuszahlungJahr = steuerAufDepot(auszahlplanRateVoll, teilkapital);
-  const steuerLeibrenteJahr = steuerAufDepot(leibrente, teilkapital);
-  const steuerMixJahr = steuerAufDepot(mischRenteGesamt, teilkapital);
-  const steuerGesamtAuszahlplan = steuerAufEinkommen(auszahlplanRateVoll, teilkapital);
-  const steuerGesamtLeibrente = steuerAufEinkommen(leibrente, teilkapital);
-  const steuerGesamtMix = steuerAufEinkommen(mischRenteGesamt, teilkapital);
+  const steuerpflichtigPlanJahr = steuerpflichtigAuszahlplan(
+    auszahlplanRateVoll * 12,
+  );
+  const steuerpflichtigPlanErstesJahr = steuerpflichtigAuszahlplan(
+    auszahlplanRateVoll * 12 + teilkapital,
+  );
+  const steuerpflichtigLeibrenteJahr = steuerpflichtigLeibrente(leibrente * 12);
+  const steuerpflichtigLeibrenteErstesJahr =
+    steuerpflichtigLeibrenteJahr + steuerpflichtigAuszahlplan(teilkapital);
+  const steuerpflichtigMix = steuerpflichtigMixJahr();
+  const steuerpflichtigMixErstesJahr =
+    steuerpflichtigMix + steuerpflichtigAuszahlplan(teilkapital);
+
+  const steuerAuszahlungJahr = steuerAufDepot(steuerpflichtigPlanErstesJahr);
+  const steuerAuszahlungFolgejahr = steuerAufDepot(steuerpflichtigPlanJahr);
+  const steuerLeibrenteJahr = steuerAufDepot(steuerpflichtigLeibrenteErstesJahr);
+  const steuerLeibrenteFolgejahr = steuerAufDepot(steuerpflichtigLeibrenteJahr);
+  const steuerMixJahr = steuerAufDepot(steuerpflichtigMixErstesJahr);
+  const steuerMixFolgejahr = steuerAufDepot(steuerpflichtigMix);
+  const steuerGesamtAuszahlplanFolge = steuerAufEinkommen(steuerpflichtigPlanJahr);
+  const steuerGesamtLeibrenteFolge = steuerAufEinkommen(
+    steuerpflichtigLeibrenteJahr,
+  );
+  const steuerGesamtMixFolge = steuerAufEinkommen(steuerpflichtigMix);
+  const teilkapitalSteuer = Math.max(
+    0,
+    steuerAuszahlungJahr - steuerAuszahlungFolgejahr,
+  );
 
   return {
     kapital,
@@ -394,23 +606,31 @@ function berechneAuszahlung(params: {
     mischRenteGesamt,
     gesetzlicheRenteMonat,
     steuerAuszahlungJahr,
-    nettoAuszahlplanMonat: auszahlplanRateVoll - steuerAuszahlungJahr / 12,
+    steuerAuszahlungFolgejahr,
+    nettoAuszahlplanMonat:
+      auszahlplanRateVoll - steuerAuszahlungFolgejahr / 12,
     steuerLeibrenteJahr,
-    nettoLeibrenteMonat: leibrente - steuerLeibrenteJahr / 12,
+    steuerLeibrenteFolgejahr,
+    nettoLeibrenteMonat: leibrente - steuerLeibrenteFolgejahr / 12,
     steuerMixJahr,
-    nettoMixMonat: mischRenteGesamt - steuerMixJahr / 12,
+    steuerMixFolgejahr,
+    nettoMixMonat: mischRenteGesamt - steuerMixFolgejahr / 12,
     zusammenAuszahlplanMonat: gesetzlicheRenteMonat + auszahlplanRateVoll,
     zusammenLeibrenteMonat: gesetzlicheRenteMonat + leibrente,
     zusammenMixMonat: gesetzlicheRenteMonat + mischRenteGesamt,
     nettoZusammenAuszahlplanMonat:
       gesetzlicheRenteMonat +
       auszahlplanRateVoll -
-      steuerGesamtAuszahlplan / 12,
+      steuerGesamtAuszahlplanFolge / 12,
     nettoZusammenLeibrenteMonat:
-      gesetzlicheRenteMonat + leibrente - steuerGesamtLeibrente / 12,
+      gesetzlicheRenteMonat + leibrente - steuerGesamtLeibrenteFolge / 12,
     nettoZusammenMixMonat:
-      gesetzlicheRenteMonat + mischRenteGesamt - steuerGesamtMix / 12,
+      gesetzlicheRenteMonat + mischRenteGesamt - steuerGesamtMixFolge / 12,
     besteuerungsanteilRente,
+    teilkapitalSteuer,
+    teilkapitalNetto: Math.max(0, teilkapital - teilkapitalSteuer),
+    steuerpflichtigAuszahlplanJahr: steuerpflichtigPlanJahr,
+    anteilGefoerdert,
   };
 }
 

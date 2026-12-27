@@ -179,3 +179,11 @@ export function rentenbesteuerungsanteil(jahr: number): number {
   const anteil = 0.825 + (jahr - 2023) * 0.005;
   return Math.min(1, Math.max(0.825, anteil));
 }
+
+/** Ertragsanteil einer Leibrente nach § 22 EStG, Alter bei Rentenbeginn. */
+export function ertragsanteilLeibrente(alterBeiBeginn: number): number {
+  if (alterBeiBeginn <= 66) return 0.18;
+  if (alterBeiBeginn === 67) return 0.17;
+  if (alterBeiBeginn <= 69) return 0.16;
+  return 0.15;
+}

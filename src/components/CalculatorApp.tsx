@@ -364,17 +364,6 @@ export function CalculatorApp() {
             Späterer Beginn lässt das Kapital länger steuerfrei arbeiten.
           </p>
         </div>
-
-        <label className="mt-3 flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={eingaben.erstattungWiederanlegen}
-            onChange={(e) =>
-              patch({ erstattungWiederanlegen: e.target.checked })
-            }
-          />
-          Steuererstattung wieder in den Vertrag legen
-        </label>
       </section>
 
       <section className="card mb-4 p-4 md:p-5">
@@ -449,15 +438,212 @@ export function CalculatorApp() {
       </section>
 
       <section className="card mb-4 p-4 md:p-5">
+        <h2 className="text-lg font-semibold">Steuerersparnis über die Jahre</h2>
+        <p className="mt-2 text-sm leading-6 text-ink-soft">
+          Die zusätzliche Steuererstattung kommt einmal im Jahr über die
+          Einkommensteuererklärung. Hier ist sie über die Ansparzeit
+          hochgerechnet. Die Zulage ist darin nicht enthalten, sie liegt schon
+          im Vertrag.
+        </p>
+        <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-3">
+          <MiniStat
+            label="Pro Jahr"
+            value={formatEuro(ergebnis.zusaetzlicheErstattung)}
+          />
+          <MiniStat
+            label={`Über ${jahre} Jahre`}
+            value={formatEuro(ergebnis.erstattungenGesamt)}
+          />
+          <MiniStat
+            label="Kapital mit Reinvestition"
+            value={formatEuro(ergebnis.kapitalMitReinvest)}
+          />
+        </div>
+        <div className="mt-3">
+          <Field label="Potenzielle Reinvestierung">
+            <select
+              className="input"
+              value={eingaben.erstattungWiederanlegen ? "anlegen" : "behalten"}
+              onChange={(e) =>
+                patch({
+                  erstattungWiederanlegen: e.target.value === "anlegen",
+                })
+              }
+            >
+              <option value="behalten">Erstattung behalten</option>
+              <option value="anlegen">Erstattung wieder anlegen</option>
+            </select>
+          </Field>
+        </div>
+        <p className="mt-3 text-sm leading-6 text-ink-soft">
+          {eingaben.erstattungWiederanlegen
+            ? `Die Erstattung fließt jedes Jahr zurück in den Vertrag. Das Kapital mit ${eingaben.auszahlungsbeginn} steigt dadurch von ${formatEuro(ergebnis.kapitalOhneReinvest)} auf ${formatEuro(ergebnis.kapitalMitReinvest)}.`
+            : `Ohne Reinvestition bleiben ${formatEuro(ergebnis.erstattungenGesamt)} als Erstattung bei dir. Würdest du sie wieder anlegen, läge das Kapital mit ${eingaben.auszahlungsbeginn} bei ${formatEuro(ergebnis.kapitalMitReinvest)} statt ${formatEuro(ergebnis.kapitalOhneReinvest)}.`}
+        </p>
+      </section>
+
+      <section className="card mb-4 p-4 md:p-5">
+        <h2 className="text-lg font-semibold">Lohnt sich das?</h2>
+        <p className="mt-2 text-sm leading-6 text-ink-soft">
+          Drei Zahlen über die ganze Laufzeit: was du selbst einzahlst, was
+          der Staat dazugibt und was er sich über die Steuer später wieder
+          nimmt.
+        </p>
+        <div className="mt-4 grid gap-2 md:grid-cols-3">
+          <div className="rounded-2xl bg-muted px-4 py-4">
+            <p className="text-xs text-ink-soft">Selbst eingezahlt</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight">
+              {formatEuro(ergebnis.endabrechnung.eingezahlt)}
+            </p>
+            <p className="mt-1 text-xs leading-5 text-ink-soft">
+              {formatEuro(eingaben.eigenbeitrag)} im Jahr über {jahre} Jahre
+            </p>
+          </div>
+          <div className="rounded-2xl bg-muted px-4 py-4">
+            <p className="text-xs text-ink-soft">Vom Staat bekommen</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-staat">
+              {formatEuro(ergebnis.endabrechnung.foerderungVomStaat)}
+            </p>
+            <p className="mt-1 text-xs leading-5 text-ink-soft">
+              {formatEuro(ergebnis.endabrechnung.zulagen)} Zulagen und{" "}
+              {formatEuro(ergebnis.erstattungenGesamt)} Steuererstattung
+            </p>
+          </div>
+          <div className="rounded-2xl bg-muted px-4 py-4">
+            <p className="text-xs text-ink-soft">Staat nimmt wieder</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight">
+              {formatEuro(ergebnis.endabrechnung.steuerAufDepotGesamt)}
+            </p>
+            <p className="mt-1 text-xs leading-5 text-ink-soft">
+              Steuer auf die Auszahlung über{" "}
+              {ergebnis.endabrechnung.auszahlplanJahre} Jahre
+            </p>
+          </div>
+        </div>
+        <div className="mt-3 rounded-2xl border border-line bg-muted px-4 py-4">
+          <p className="text-xs text-ink-soft">Unterm Strich</p>
+          <p
+            className={`mt-1 text-lg font-semibold leading-7 ${
+              ergebnis.endabrechnung.vorteilGegenueberDepot >= 0
+                ? "text-staat"
+                : "text-ink"
+            }`}
+          >
+            {ergebnis.endabrechnung.vorteilGegenueberDepot >= 0
+              ? `Ja, es lohnt sich. Nach Steuer bleiben ${formatEuro(ergebnis.endabrechnung.auszahlplanNettoGesamt)}.`
+              : `Gegenüber einem normalen Depot bleibt ein Minus. Nach Steuer bleiben ${formatEuro(ergebnis.endabrechnung.auszahlplanNettoGesamt)}.`}
+          </p>
+          <p className="mt-2 text-sm leading-6 text-ink-soft">
+            Das sind {formatEuro(ergebnis.endabrechnung.mehrAlsEingezahlt)} mehr
+            als du selbst eingezahlt hast. Gegenüber demselben eigenen Geld in
+            einem normalen Depot:{" "}
+            {ergebnis.endabrechnung.vorteilGegenueberDepot >= 0 ? "Plus" : "Minus"}{" "}
+            {formatEuro(Math.abs(ergebnis.endabrechnung.vorteilGegenueberDepot))}
+            . Die spätere Steuer fällt auf die ganze Auszahlung, inklusive
+            Zinsen.
+          </p>
+        </div>
+      </section>
+
+      <section className="card mb-4 p-4 md:p-5">
         <h2 className="text-lg font-semibold">Auszahlung nach {eingaben.auszahlungsbeginn}</h2>
         <p className="mt-2 text-sm leading-6 text-ink-soft">
-          Ab hier geht es nicht mehr ums Ansparen, sondern darum, wie das
-          angesparte Kapital später ausgezahlt wird. Die gesetzliche Rente ist
-          dein Einkommen aus der Rentenversicherung. Sie kommt zu der
-          Depot-Auszahlung dazu und erhöht damit das zu versteuernde Einkommen
-          im Alter. Deshalb ändern sich Netto und Gesamteinkommen, sobald du
-          den Rentenbetrag änderst.
+          Mit {eingaben.auszahlungsbeginn} liegen{" "}
+          {formatEuro(ergebnis.endabrechnung.kapital)} im Topf. Davon hast du
+          selbst {formatEuro(ergebnis.endabrechnung.eingezahlt)} eingezahlt.
+          Der Rest sind Zulagen und Zinsen.{" "}
+          {ergebnis.auszahlung.teilkapital > 0
+            ? `Davon kannst du ${formatEuro(ergebnis.auszahlung.teilkapital)} einmalig entnehmen. Der Rest von ${formatEuro(ergebnis.auszahlung.restkapital)} läuft über ${ergebnis.auszahlung.auszahlplanMonate} Monate.`
+            : `Der Auszahlplan zahlt dieses Kapital über ${ergebnis.auszahlung.auszahlplanMonate} Monate aus.`}{" "}
+          Solange noch Geld im Vertrag liegt, kommen weiter Zinsen dazu.
+          Deshalb ist die Summe aller Auszahlungen höher als der Topf mit{" "}
+          {eingaben.auszahlungsbeginn}.
         </p>
+        <div className="mt-3 overflow-hidden rounded-2xl bg-muted">
+          <AbrechnungZeile
+            label={`Topf mit ${eingaben.auszahlungsbeginn}`}
+            value={formatEuro(ergebnis.endabrechnung.kapital)}
+          />
+          <AbrechnungZeile
+            label={`Zinsen während der Auszahlung bis ${eingaben.auszahlplanEnde}`}
+            value={`+ ${formatEuro(ergebnis.endabrechnung.zinsenInAuszahlung)}`}
+          />
+          <AbrechnungZeile
+            label="Brutto ausgezahlt"
+            value={formatEuro(ergebnis.endabrechnung.auszahlplanBruttoGesamt)}
+          />
+          <AbrechnungZeile
+            label="Steuer auf diese Auszahlungen"
+            value={`− ${formatEuro(ergebnis.endabrechnung.steuerAufDepotGesamt)}`}
+          />
+          <AbrechnungZeile
+            label="Netto aus dem Auszahlplan"
+            value={formatEuro(ergebnis.endabrechnung.auszahlplanNettoGesamt)}
+            strong
+          />
+        </div>
+        <p className="mt-2 text-sm leading-6 text-ink-soft">
+          Die {formatEuro(ergebnis.endabrechnung.zinsenInAuszahlung)} sind
+          Zinsen auf das Restkapital. Mit {eingaben.auszahlungsbeginn} liegen{" "}
+          {formatEuro(ergebnis.endabrechnung.kapital)} im Vertrag.
+          {ergebnis.auszahlung.teilkapital > 0
+            ? ` Nach der Teilauszahlung bleiben ${formatEuro(ergebnis.auszahlung.restkapital)}.`
+            : ""}{" "}
+          Jeden Monat gehen {formatEuro(ergebnis.auszahlung.auszahlplanRateVoll)}{" "}
+          raus, auf den Rest kommen weiter{" "}
+          {formatPercent(Math.max(0, eingaben.rendite - eingaben.kosten))}{" "}
+          Zinsen. Über {ergebnis.endabrechnung.auszahlplanJahre} Jahre summiert
+          sich das auf {formatEuro(ergebnis.endabrechnung.zinsenInAuszahlung)}.
+          Ohne diese Zinsen läge die Rate bei{" "}
+          {formatEuro(
+            ergebnis.auszahlung.restkapital /
+              ergebnis.auszahlung.auszahlplanMonate,
+          )}{" "}
+          im Monat.
+        </p>
+        <div className="mt-3 rounded-2xl bg-muted px-3 py-3">
+          <p className="text-xs text-ink-soft">Steuer im Alter</p>
+          <p className="mt-1 text-sm leading-6">
+            Die {formatEuro(ergebnis.endabrechnung.kapital)} werden nicht
+            komplett auf einmal versteuert.{" "}
+            {ergebnis.auszahlung.teilkapital > 0
+              ? `Im ersten Jahr kommen das Teilkapital von ${formatEuro(ergebnis.auszahlung.teilkapital)} und die Raten dazu. Danach zählen nur noch die Raten, aktuell ${formatEuro(ergebnis.endabrechnung.auszahlplanBruttoJahr)} brutto im Jahr.`
+              : `Jedes Jahr kommen nur die Raten dazu, aktuell ${formatEuro(ergebnis.endabrechnung.auszahlplanBruttoJahr)} brutto.`}{" "}
+            Zusammen mit {formatEuro(ergebnis.auszahlung.gesetzlicheRenteMonat)}{" "}
+            gesetzlicher Rente liegt das zu versteuernde Einkommen in den
+            laufenden Jahren bei etwa {formatEuro(ergebnis.endabrechnung.zveImAlter)}.
+            Der Spitzensteuersatz von 42 % beginnt bei{" "}
+            {formatEuro(ergebnis.endabrechnung.spitzensteuersatzAb)}. Auf die
+            laufende Depot-Auszahlung zahlst du deshalb etwa{" "}
+            {formatPercent(ergebnis.endabrechnung.steuerSatzAufDepot)}, das
+            sind {formatEuro(ergebnis.endabrechnung.steuerJahr)} im Jahr und{" "}
+            {formatEuro(ergebnis.endabrechnung.steuerAufDepotGesamt)} über{" "}
+            {ergebnis.endabrechnung.auszahlplanJahre} Jahre inklusive der
+            Steuer auf ein Teilkapital.
+          </p>
+        </div>
+        <div className="mt-3 rounded-2xl bg-muted px-3 py-3">
+          <p className="text-xs text-ink-soft">Zusammenrechnung Staat</p>
+          <p className="mt-1 text-sm leading-6">
+            Vom Staat kommen über die Jahre{" "}
+            {formatEuro(ergebnis.endabrechnung.foerderungVomStaat)}:{" "}
+            {formatEuro(ergebnis.endabrechnung.zulagen)} Zulagen im Vertrag und{" "}
+            {formatEuro(ergebnis.erstattungenGesamt)} Steuererstattung. Nach
+            Steuer bleiben aus dem Auszahlplan etwa{" "}
+            {formatEuro(ergebnis.endabrechnung.auszahlplanNettoGesamt)}. Selbst
+            eingezahlt hast du {formatEuro(ergebnis.endabrechnung.eingezahlt)}.
+            Dasselbe eigene Geld in einem normalen Depot läge mit{" "}
+            {eingaben.auszahlungsbeginn} nach Abgeltungsteuer bei etwa{" "}
+            {formatEuro(ergebnis.endabrechnung.vergleichNormalesDepot)}. Im
+            Auszahlplan stecken zusätzlich die Zinsen bis{" "}
+            {eingaben.auszahlplanEnde}.
+          </p>
+          <p className="mt-2 text-sm font-semibold leading-6">
+            {ergebnis.endabrechnung.vorteilGegenueberDepot >= 0
+              ? `Unterm Strich bleibt ein Plus von etwa ${formatEuro(ergebnis.endabrechnung.vorteilGegenueberDepot)} gegenüber dem normalen Depot.`
+              : `Unterm Strich bleibt ein Minus von etwa ${formatEuro(Math.abs(ergebnis.endabrechnung.vorteilGegenueberDepot))} gegenüber dem normalen Depot.`}
+          </p>
+        </div>
         <div className="mt-3 grid gap-3 md:grid-cols-3">
           <Field label={`Teilkapital ${formatPercent(eingaben.teilkapitalQuote)}`}>
             <input
@@ -498,33 +684,46 @@ export function CalculatorApp() {
           />
           <MiniStat
             label="Auszahlplan + Rente"
-            value={`${formatEuro(ergebnis.auszahlung.zusammenAuszahlplanMonat)} brutto`}
+            value={`${formatEuro(ergebnis.auszahlung.zusammenAuszahlplanMonat)} / Monat brutto`}
           />
           <MiniStat
             label="Zusammen netto"
             value={`${formatEuro(ergebnis.auszahlung.nettoZusammenAuszahlplanMonat)} / Monat`}
           />
         </div>
+        {ergebnis.auszahlung.teilkapital > 0 ? (
+          <p className="mt-2 text-sm leading-6 text-ink-soft">
+            Zusammen netto gilt für die laufenden Monate. Das Teilkapital von{" "}
+            {formatEuro(ergebnis.auszahlung.teilkapital)} kommt einmal dazu und
+            wird im ersten Jahr versteuert: Steuer etwa{" "}
+            {formatEuro(ergebnis.auszahlung.teilkapitalSteuer)}, netto etwa{" "}
+            {formatEuro(ergebnis.auszahlung.teilkapitalNetto)}.
+          </p>
+        ) : null}
         <div className="mt-3 grid gap-2 md:grid-cols-2">
           <Path
             title="Auszahlplan"
-            amount={formatEuro(ergebnis.auszahlung.auszahlplanRateVoll)}
-            text={`Das Kapital wird über einen festen Zeitraum ausgezahlt, mindestens bis 85. Aktuell ${ergebnis.auszahlung.auszahlplanMonate} Monate. Die Rate kann sich alle paar Jahre ändern. Was übrig bleibt, ist vererbbar. Nach dem Ende gibt es keine weiteren Zahlungen. Zusammen mit der gesetzlichen Rente ${formatEuro(ergebnis.auszahlung.zusammenAuszahlplanMonat)} brutto, nach Steuer etwa ${formatEuro(ergebnis.auszahlung.nettoZusammenAuszahlplanMonat)} im Monat.`}
+            amount={`${formatEuro(ergebnis.auszahlung.auszahlplanRateVoll)} / Monat`}
+            text={`Das Kapital wird über einen festen Zeitraum ausgezahlt, mindestens bis 85. Aktuell ${ergebnis.auszahlung.auszahlplanMonate} Monate, das sind ${formatEuro(ergebnis.auszahlung.auszahlplanRateVoll * 12)} im Jahr. Die Rate kann sich alle paar Jahre ändern. Was übrig bleibt, ist vererbbar. Nach dem Ende gibt es keine weiteren Zahlungen. Zusammen mit der gesetzlichen Rente ${formatEuro(ergebnis.auszahlung.zusammenAuszahlplanMonat)} brutto im Monat, nach Steuer in den laufenden Monaten etwa ${formatEuro(ergebnis.auszahlung.nettoZusammenAuszahlplanMonat)} im Monat.`}
           />
           <Path
             title="Leibrente"
-            amount={formatEuro(ergebnis.auszahlung.leibrente)}
-            text={`Das Kapital wird in eine lebenslange Rente umgewandelt. Du bekommst jeden Monat denselben Betrag, solange du lebst. Dafür ist das Kapital danach in der Regel nicht mehr vererbbar. Die Rate hier ist eine Illustration mit 1 % Rechnungszins. Zusammen mit der gesetzlichen Rente ${formatEuro(ergebnis.auszahlung.zusammenLeibrenteMonat)} brutto, nach Steuer etwa ${formatEuro(ergebnis.auszahlung.nettoZusammenLeibrenteMonat)} im Monat.`}
+            amount={`${formatEuro(ergebnis.auszahlung.leibrente)} / Monat`}
+            text={`Das Kapital wird in eine lebenslange Rente umgewandelt. Du bekommst jeden Monat denselben Betrag, solange du lebst. Dafür ist das Kapital danach in der Regel nicht mehr vererbbar. Die Rate hier ist eine Illustration mit 1 % Rechnungszins. Zusammen mit der gesetzlichen Rente ${formatEuro(ergebnis.auszahlung.zusammenLeibrenteMonat)} brutto, nach Steuer in den laufenden Monaten etwa ${formatEuro(ergebnis.auszahlung.nettoZusammenLeibrenteMonat)} im Monat.`}
           />
           <Path
             title="80 / 20 Mix"
-            amount={`${formatEuro(ergebnis.auszahlung.mischRenteFest)} + ${formatEuro(ergebnis.auszahlung.mischRenteVariabelStart)}`}
-            text={`80 % des Kapitals werden zur festen Leibrente, die restlichen 20 % bleiben angelegt und zahlen lebenslang einen schwankenden Betrag. Zusammen ${formatEuro(ergebnis.auszahlung.mischRenteGesamt)} aus dem Depot, mit der gesetzlichen Rente ${formatEuro(ergebnis.auszahlung.zusammenMixMonat)} brutto, nach Steuer etwa ${formatEuro(ergebnis.auszahlung.nettoZusammenMixMonat)} im Monat.`}
+            amount={`${formatEuro(ergebnis.auszahlung.mischRenteFest)} + ${formatEuro(ergebnis.auszahlung.mischRenteVariabelStart)} / Monat`}
+            text={`80 % des Kapitals werden zur festen Leibrente, die restlichen 20 % bleiben angelegt und zahlen lebenslang einen schwankenden Betrag. Zusammen ${formatEuro(ergebnis.auszahlung.mischRenteGesamt)} aus dem Depot, mit der gesetzlichen Rente ${formatEuro(ergebnis.auszahlung.zusammenMixMonat)} brutto, nach Steuer in den laufenden Monaten etwa ${formatEuro(ergebnis.auszahlung.nettoZusammenMixMonat)} im Monat.`}
           />
           <Path
             title="Bis 30 % auf einmal"
             amount={formatEuro(ergebnis.auszahlung.teilkapital)}
-            text="Zu Beginn der Auszahlung darfst du bis zu 30 % auf einmal entnehmen. Dieser Betrag wird im ersten Jahr voll versteuert. Der Rest läuft über einen der drei Wege oben."
+            text={
+              ergebnis.auszahlung.teilkapital > 0
+                ? `Zu Beginn der Auszahlung darfst du bis zu 30 % auf einmal entnehmen. Aktuell ${formatEuro(ergebnis.auszahlung.teilkapital)} brutto. Geförderte Beträge werden im ersten Jahr voll versteuert, zusammen mit Rente und den laufenden Raten. Steuer auf das Teilkapital etwa ${formatEuro(ergebnis.auszahlung.teilkapitalSteuer)}, netto etwa ${formatEuro(ergebnis.auszahlung.teilkapitalNetto)}. Der Rest läuft über einen der drei Wege oben.`
+                : "Zu Beginn der Auszahlung darfst du bis zu 30 % auf einmal entnehmen. Dieser Betrag wird im ersten Jahr versteuert. Der Rest läuft über einen der drei Wege oben."
+            }
           />
         </div>
         <details className="mt-3">
@@ -536,16 +735,25 @@ export function CalculatorApp() {
             versteuert, zusammen mit der gesetzlichen Rente. Von der
             gesetzlichen Rente sind aktuell etwa{" "}
             {formatPercent(ergebnis.auszahlung.besteuerungsanteilRente)}{" "}
-            steuerpflichtig. Grobe Steuer auf gesetzliche Rente plus
-            Auszahlplan im ersten Jahr:{" "}
+            steuerpflichtig. Beiträge über 1.800 € im Jahr sind ungefördert:
+            beim Auszahlplan zählt dann nur der Ertrag, oft zur Hälfte, bei
+            der Leibrente der Ertragsanteil. Aktuell sind etwa{" "}
+            {formatPercent(ergebnis.auszahlung.anteilGefoerdert)} des Kapitals
+            gefördert. In den laufenden Jahren zahlst du auf gesetzliche Rente
+            plus Auszahlplan etwa{" "}
             {formatEuro(
               (ergebnis.auszahlung.zusammenAuszahlplanMonat -
                 ergebnis.auszahlung.nettoZusammenAuszahlplanMonat) *
                 12,
-            )}
-            . Davon entfallen etwa{" "}
-            {formatEuro(ergebnis.auszahlung.steuerAuszahlungJahr)} zusätzlich
-            auf die Depot-Auszahlung.
+            )}{" "}
+            Steuer. Davon entfallen etwa{" "}
+            {formatEuro(ergebnis.auszahlung.steuerAuszahlungFolgejahr)}{" "}
+            zusätzlich auf die Depot-Auszahlung.
+            {ergebnis.auszahlung.teilkapital > 0
+              ? ` Im ersten Jahr kommt die Steuer auf das Teilkapital dazu, zusammen etwa ${formatEuro(ergebnis.auszahlung.steuerAuszahlungJahr)} zusätzlich auf das Depot.`
+              : ""}{" "}
+            Über den ganzen Auszahlplan sind das etwa{" "}
+            {formatEuro(ergebnis.endabrechnung.steuerAufDepotGesamt)}.
           </p>
         </details>
       </section>
@@ -721,6 +929,27 @@ function Field({
       <span className="mb-1 block text-xs font-medium text-ink-soft">{label}</span>
       {children}
     </label>
+  );
+}
+
+function AbrechnungZeile({
+  label,
+  value,
+  strong = false,
+}: {
+  label: string;
+  value: string;
+  strong?: boolean;
+}) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 border-b border-line px-3 py-2.5 last:border-b-0">
+      <p className="text-sm text-ink-soft">{label}</p>
+      <p
+        className={`shrink-0 tabular-nums ${strong ? "text-base font-semibold" : "text-sm font-semibold"}`}
+      >
+        {value}
+      </p>
+    </div>
   );
 }
 
