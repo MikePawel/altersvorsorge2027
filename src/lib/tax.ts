@@ -1,4 +1,4 @@
-import { EST_2026, SOLI_2026, SV_2027 } from "./constants";
+import { EST_2026, SOLI_2026, SV_2027, type BundeslandId } from "./constants";
 
 export type Steuerklasse = "I" | "II" | "III" | "IV" | "V" | "VI";
 export type Veranlagung = "einzel" | "zusammen";
@@ -54,27 +54,83 @@ export function solidaritaetszuschlag(
   return Math.min(voll, milderung);
 }
 
-export function pflegeAnteilAn(kinder: number, alter: number): number {
-  if (kinder <= 0 && alter >= 23) return 0.027;
-  if (kinder <= 1) return 0.018;
-  if (kinder === 2) return 0.0155;
-  if (kinder === 3) return 0.013;
-  if (kinder === 4) return 0.0105;
-  return 0.008;
+export function pflegeAnteilAn(
+  kinder: number,
+  alter: number,
+  bundesland: BundeslandId = "NW",
+): number {
+  const sachsen = bundesland === "SN";
+  if (kinder <= 0 && alter >= 23) return sachsen ? 0.032 : 0.027;
+  if (kinder <= 1) return sachsen ? 0.023 : 0.018;
+  if (kinder === 2) return sachsen ? 0.0205 : 0.0155;
+  if (kinder === 3) return sachsen ? 0.018 : 0.013;
+  if (kinder === 4) return sachsen ? 0.0155 : 0.0105;
+  return sachsen ? 0.013 : 0.008;
 }
 
-/** Abziehbare Vorsorge: Rentenversicherung AN+AG sowie Basis-KV und Pflege. */
+export function pflegeSatzGesamt(kinder: number, alter: number): number {
+  if (kinder <= 0 && alter >= 23) return SV_2027.pvSatzKinderlos;
+  if (kinder <= 1) return SV_2027.pvSatzBasis;
+  if (kinder === 2) return 0.0335;
+  if (kinder === 3) return 0.031;
+  if (kinder === 4) return 0.0285;
+  return 0.026;
+}
+
+/** Pflegebeitrag im Ruhestand: voller Satz, Abschlag nur bei Kindern unter 25. */
+export function pflegeSatzRente(kinder: number): number {
+  return kinder > 0 ? SV_2027.pvSatzBasis : SV_2027.pvSatzKinderlos;
+}
+
+export function kvPvRenteJahr(
+  renteMonat: number,
+  kinder: number,
+): { kv: number; pv: number; summe: number } {
+  const basis = Math.min(Math.max(0, renteMonat), SV_2027.bbgKvPvMonat) * 12;
+  const kv = basis * SV_2027.kvSatzRentner;
+  const pv = basis * pflegeSatzRente(kinder);
+  return { kv, pv, summe: kv + pv };
+}
+
+/**
+ * Abziehbare Vorsorge vom Arbeitnehmer-Brutto.
+ * RV: nur der eigene Anteil, der Arbeitgeberanteil ist steuerfrei.
+ * KV/PV: nur der eigene Anteil; KV minus 4 % wegen Krankengeld.
+ */
 export function vorsorgeAbzugArbeitnehmer(
   bruttoJahr: number,
   kinder: number,
   alter: number,
+  bundesland: BundeslandId = "NW",
 ): number {
   const rvBasis = Math.min(bruttoJahr, SV_2027.bbgRvAvJahr);
   const kvPvBasis = Math.min(bruttoJahr, SV_2027.bbgKvPvJahr);
-  const rv = rvBasis * SV_2027.rvSatzAn * 2;
-  const kv = kvPvBasis * SV_2027.kvSatzAn;
-  const pv = kvPvBasis * pflegeAnteilAn(kinder, alter);
+  const rv = rvBasis * SV_2027.rvSatzAn;
+  const kv =
+    kvPvBasis * SV_2027.kvSatzAn * (1 - SV_2027.kvKrankengeldKuerzung);
+  const pv = kvPvBasis * pflegeAnteilAn(kinder, alter, bundesland);
   return rv + kv + pv;
+}
+
+export function vorsorgeAbzugMinijob(bruttoJahr: number): number {
+  return Math.max(0, bruttoJahr) * SV_2027.rvSatzAnMinijob;
+}
+
+/** Freiwillig GKV, ermäßigter Satz ohne Krankengeld, plus volle Pflege. */
+export function vorsorgeAbzugSelbststaendig(
+  gewinnJahr: number,
+  kinder: number,
+  alter: number,
+): number {
+  if (gewinnJahr <= 0) return 0;
+  const mindest = (SV_2027.bezugsgroesseMonat / 3) * 12;
+  const basis = Math.min(
+    SV_2027.bbgKvPvJahr,
+    Math.max(gewinnJahr, mindest),
+  );
+  const kv = basis * (SV_2027.kvSatzErmaessigt + SV_2027.kvZusatzDurchschnitt);
+  const pv = basis * pflegeSatzGesamt(kinder, alter);
+  return kv + pv;
 }
 
 export function schaetzeZve(params: {
@@ -84,6 +140,7 @@ export function schaetzeZve(params: {
   kinder: number;
   alter: number;
   weitereWerbungskosten: number;
+  bundesland?: BundeslandId;
 }): { zve: number; schritte: { label: string; betrag: number }[] } {
   const schritte: { label: string; betrag: number }[] = [
     { label: "Jahresbrutto / Gewinn vor Steuer", betrag: params.bruttoJahr },
@@ -91,21 +148,35 @@ export function schaetzeZve(params: {
 
   let zve = params.bruttoJahr;
 
-  const vorsorgeAbzug =
-    params.beschaeftigung === "angestellt" ||
-    params.beschaeftigung === "minijob"
-      ? vorsorgeAbzugArbeitnehmer(
-          params.bruttoJahr,
-          params.kinder,
-          params.alter,
-        )
-      : 0;
+  let vorsorgeAbzug = 0;
+  let vorsorgeLabel = "";
+  if (params.beschaeftigung === "angestellt") {
+    vorsorgeAbzug = vorsorgeAbzugArbeitnehmer(
+      params.bruttoJahr,
+      params.kinder,
+      params.alter,
+      params.bundesland ?? "NW",
+    );
+    vorsorgeLabel =
+      "minus Vorsorgeaufwendungen (eigener Anteil Renten-, Kranken- und Pflegeversicherung, Krankenversicherung minus 4 % Krankengeld)";
+  } else if (params.beschaeftigung === "minijob") {
+    vorsorgeAbzug = vorsorgeAbzugMinijob(params.bruttoJahr);
+    vorsorgeLabel =
+      "minus eigener Rentenversicherungsanteil im Minijob (3,6 %)";
+  } else if (params.beschaeftigung === "selbststaendig") {
+    vorsorgeAbzug = vorsorgeAbzugSelbststaendig(
+      params.bruttoJahr,
+      params.kinder,
+      params.alter,
+    );
+    vorsorgeLabel =
+      "minus Kranken- und Pflegeversicherung (freiwillig gesetzlich, ermäßigter Satz ohne Krankengeld)";
+  }
 
   if (vorsorgeAbzug > 0) {
     zve -= vorsorgeAbzug;
     schritte.push({
-      label:
-        "minus Vorsorgeaufwendungen (Rentenversicherung AN+AG, Kranken- und Pflegeversicherung)",
+      label: vorsorgeLabel,
       betrag: -vorsorgeAbzug,
     });
   }

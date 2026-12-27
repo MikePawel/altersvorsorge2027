@@ -2,11 +2,13 @@ export type JahresPunkt = {
   alter: number;
   jahr: number;
   eigen: number;
+  wiederanlage: number;
   zulagen: number;
   rendite: number;
   kosten: number;
   kapital: number;
   eingezahltKumuliert: number;
+  wiederanlageKumuliert: number;
   zulagenKumuliert: number;
 };
 
@@ -15,6 +17,7 @@ export function projiziereKapital(params: {
   zielAlter: number;
   startJahr: number;
   eigenbeitrag: number;
+  wiederanlage?: number;
   jaehrlicheZulage: number;
   bonusEinmalig: number;
   rendite: number;
@@ -26,41 +29,48 @@ export function projiziereKapital(params: {
 
   let kapital = 0;
   let eingezahlt = 0;
+  let wiederanlageKum = 0;
   let zulagenKum = 0;
 
   punkte.push({
     alter: params.startAlter,
     jahr: params.startJahr,
     eigen: 0,
+    wiederanlage: 0,
     zulagen: 0,
     rendite: 0,
     kosten: 0,
     kapital: 0,
     eingezahltKumuliert: 0,
+    wiederanlageKumuliert: 0,
     zulagenKumuliert: 0,
   });
 
   for (let i = 0; i < jahre; i += 1) {
     const eigen = params.eigenbeitrag;
+    const wiederanlage = Math.max(0, params.wiederanlage ?? 0);
     const zulagen = params.jaehrlicheZulage + (i === 0 ? params.bonusEinmalig : 0);
-    const start = kapital + eigen + zulagen;
+    const start = kapital + eigen + wiederanlage + zulagen;
     const nachRendite = start * (1 + nettoRendite);
     const renditeBetrag = start * params.rendite;
     const kostenBetrag = start * params.kosten;
 
     kapital = Math.max(0, nachRendite);
     eingezahlt += eigen;
+    wiederanlageKum += wiederanlage;
     zulagenKum += zulagen;
 
     punkte.push({
       alter: params.startAlter + i + 1,
       jahr: params.startJahr + i + 1,
       eigen,
+      wiederanlage,
       zulagen,
       rendite: renditeBetrag,
       kosten: kostenBetrag,
       kapital,
       eingezahltKumuliert: eingezahlt,
+      wiederanlageKumuliert: wiederanlageKum,
       zulagenKumuliert: zulagenKum,
     });
   }

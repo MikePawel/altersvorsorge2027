@@ -24,13 +24,20 @@ export function grundzulageMittelbar(
 }
 
 export function kinderzulage(
-  eigenbeitrag: number,
+  eigenerBeitrag: number,
+  beitragsbasis: number,
   kinderMitZulage: number,
 ): number {
-  if (eigenbeitrag <= 0 || kinderMitZulage <= 0) return 0;
+  if (eigenerBeitrag < FOERDERUNG.mindestbeitrag || kinderMitZulage <= 0) {
+    return 0;
+  }
+  const gefoerdert = Math.min(
+    Math.max(0, beitragsbasis),
+    FOERDERUNG.sonderausgabenEigenanteil,
+  );
   const proKind = Math.min(
     FOERDERUNG.kinderzulageProKind,
-    eigenbeitrag * FOERDERUNG.kinderzulageSatz,
+    gefoerdert * FOERDERUNG.kinderzulageSatz,
   );
   return proKind * kinderMitZulage;
 }
@@ -84,8 +91,10 @@ export function zulagenanspruch(params: {
       : grundzulageUnmittelbar(eigen);
   const kinder =
     params.status === "unmittelbar"
-      ? kinderzulage(eigen, params.kinderMitZulage)
-      : 0;
+      ? kinderzulage(eigen, eigen, params.kinderMitZulage)
+      : params.status === "mittelbar"
+        ? kinderzulage(eigen, params.partnerBeitrag, params.kinderMitZulage)
+        : 0;
   const bonus = berufseinsteigerbonus(params.alter, params.status, eigen);
 
   return {

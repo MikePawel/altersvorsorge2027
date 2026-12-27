@@ -29,15 +29,21 @@ export function GrowthChart({ punkte }: Props) {
   const y = (value: number) =>
     pad.top + innerH - (value / maxKapital) * innerH;
 
-  const area = (key: "eingezahltKumuliert" | "zulagenKumuliert" | "kapital") => {
+  const area = (
+    key: "eingezahltKumuliert" | "wiederanlageKumuliert" | "zulagenKumuliert" | "kapital",
+  ) => {
     const top = punkte
       .map((p, i) => {
         const value =
           key === "kapital"
             ? p.kapital
             : key === "zulagenKumuliert"
-              ? p.eingezahltKumuliert + p.zulagenKumuliert
-              : p.eingezahltKumuliert;
+              ? p.eingezahltKumuliert +
+                p.wiederanlageKumuliert +
+                p.zulagenKumuliert
+              : key === "wiederanlageKumuliert"
+                ? p.eingezahltKumuliert + p.wiederanlageKumuliert
+                : p.eingezahltKumuliert;
         return `${x(i)},${y(value)}`;
       })
       .join(" ");
@@ -48,7 +54,10 @@ export function GrowthChart({ punkte }: Props) {
   const last = punkte[punkte.length - 1];
   const zinseszins = Math.max(
     0,
-    last.kapital - last.eingezahltKumuliert - last.zulagenKumuliert,
+    last.kapital -
+      last.eingezahltKumuliert -
+      last.wiederanlageKumuliert -
+      last.zulagenKumuliert,
   );
 
   return (
@@ -61,6 +70,9 @@ export function GrowthChart({ punkte }: Props) {
       >
         <polygon points={area("kapital")} fill="#e8f5ee" />
         <polygon points={area("zulagenKumuliert")} fill="#d9d9d9" />
+        {last.wiederanlageKumuliert > 0 ? (
+          <polygon points={area("wiederanlageKumuliert")} fill="#8a8a8a" />
+        ) : null}
         <polygon points={area("eingezahltKumuliert")} fill="#111111" />
         <polyline
           fill="none"
@@ -83,6 +95,12 @@ export function GrowthChart({ punkte }: Props) {
       </svg>
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-ink-soft">
         <Legend color="#111111" label={`Einzahlungen ${formatEuro(last.eingezahltKumuliert)}`} />
+        {last.wiederanlageKumuliert > 0 ? (
+          <Legend
+            color="#8a8a8a"
+            label={`Erstattung wiederangelegt ${formatEuro(last.wiederanlageKumuliert)}`}
+          />
+        ) : null}
         <Legend color="#d9d9d9" label={`Zulagen ${formatEuro(last.zulagenKumuliert)}`} />
         <Legend color="#e8f5ee" label={`Zinseszins ${formatEuro(zinseszins)}`} />
       </div>

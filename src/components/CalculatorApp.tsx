@@ -36,9 +36,7 @@ export function CalculatorApp() {
       ? eingaben.einkommen
       : eingaben.einkommen / 12;
   const sparMonat = jahrZuMonat(eingaben.eigenbeitrag);
-  const staatMonat = Math.round(
-    (ergebnis.grundzulage + ergebnis.kinderzulage) / 12,
-  );
+  const staatMonat = (ergebnis.grundzulage + ergebnis.kinderzulage) / 12;
   const zinseszins = ergebnis.renditeGesamt;
   const jahre = Math.max(0, eingaben.auszahlungsbeginn - eingaben.alter);
 
@@ -174,6 +172,21 @@ export function CalculatorApp() {
                 <option value="sonstige">nicht selbst förderberechtigt</option>
               </select>
             </Field>
+            {eingaben.beschaeftigung === "beamte" ? (
+              <p className="text-xs leading-5 text-ink-soft md:col-span-2">
+                Bei Beamtinnen und Beamten zieht der Rechner keine private
+                Krankenversicherung ab, weil der Beitrag ohne Angabe unbekannt
+                ist. Die Steuerersparnis kann deshalb höher ausfallen.
+              </p>
+            ) : null}
+            {eingaben.beschaeftigung === "selbststaendig" ? (
+              <p className="text-xs leading-5 text-ink-soft md:col-span-2">
+                Für Selbstständige nimmt der Rechner die freiwillige gesetzliche
+                Krankenversicherung zum ermäßigten Satz ohne Krankengeld plus
+                volle Pflegeversicherung an. Eine private Absicherung kann
+                anders ausfallen.
+              </p>
+            ) : null}
             <Field label="Förderstatus">
               <select
                 className="input"
@@ -285,8 +298,18 @@ export function CalculatorApp() {
         <div className="mt-4">
           <GrowthChart punkte={ergebnis.projektion} />
         </div>
-        <div className="mt-4 grid grid-cols-3 gap-2">
+        <div
+          className={`mt-4 grid gap-2 ${
+            ergebnis.wiederanlageGesamt > 0 ? "grid-cols-2 md:grid-cols-4" : "grid-cols-3"
+          }`}
+        >
           <MiniStat label="Einzahlungen" value={formatEuro(ergebnis.eingezahltGesamt)} />
+          {ergebnis.wiederanlageGesamt > 0 ? (
+            <MiniStat
+              label="Erstattung wiederangelegt"
+              value={formatEuro(ergebnis.wiederanlageGesamt)}
+            />
+          ) : null}
           <MiniStat label="Zulagen" value={formatEuro(ergebnis.zulagenGesamt)} />
           <MiniStat label="Zinseszins" value={formatEuro(zinseszins)} />
         </div>
@@ -425,9 +448,13 @@ export function CalculatorApp() {
               erstattet das Finanzamt den Mehrbetrag.
             </li>
             <li>
-              Jedes Jahr: Kapital + Einzahlung + Zulage, darauf Nettorendite{" "}
+              Jedes Jahr: Kapital + Einzahlung
+              {ergebnis.wiederanlageGesamt > 0 ? " + wiederangelegte Erstattung" : ""}{" "}
+              + Zulage, darauf Nettorendite{" "}
               {formatPercent(eingaben.rendite - eingaben.kosten)}. Zinseszins ist
-              der Zuwachs auf Einzahlungen und Zulagen: {formatEuro(zinseszins)}.
+              der Zuwachs auf Einzahlungen
+              {ergebnis.wiederanlageGesamt > 0 ? ", wiederangelegte Erstattung" : ""}{" "}
+              und Zulagen: {formatEuro(zinseszins)}.
             </li>
             <li>
               Vergleich normales Depot nach Abgeltungsteuer: etwa{" "}
@@ -551,6 +578,9 @@ export function CalculatorApp() {
           Mit {eingaben.auszahlungsbeginn} liegen{" "}
           {formatEuro(ergebnis.endabrechnung.kapital)} im Topf. Davon hast du
           selbst {formatEuro(ergebnis.endabrechnung.eingezahlt)} eingezahlt.
+          {ergebnis.wiederanlageGesamt > 0
+            ? ` Dazu kommen ${formatEuro(ergebnis.wiederanlageGesamt)} wiederangelegte Steuererstattung.`
+            : ""}{" "}
           Der Rest sind Zulagen und Zinsen.{" "}
           {ergebnis.auszahlung.teilkapital > 0
             ? `Davon kannst du ${formatEuro(ergebnis.auszahlung.teilkapital)} einmalig entnehmen. Der Rest von ${formatEuro(ergebnis.auszahlung.restkapital)} läuft über ${ergebnis.auszahlung.auszahlplanMonate} Monate.`
@@ -570,7 +600,7 @@ export function CalculatorApp() {
           />
           <AbrechnungZeile
             label="Brutto ausgezahlt"
-            value={formatEuro(ergebnis.endabrechnung.auszahlplanBruttoGesamt)}
+            value={formatEuro(ergebnis.endabrechnung.auszahlplanBruttoGesamt, true)}
           />
           <AbrechnungZeile
             label="Steuer auf diese Auszahlungen"
@@ -589,8 +619,9 @@ export function CalculatorApp() {
           {ergebnis.auszahlung.teilkapital > 0
             ? ` Nach der Teilauszahlung bleiben ${formatEuro(ergebnis.auszahlung.restkapital)}.`
             : ""}{" "}
-          Jeden Monat gehen {formatEuro(ergebnis.auszahlung.auszahlplanRateVoll)}{" "}
-          raus, auf den Rest kommen weiter{" "}
+          Jeden Monat gehen{" "}
+          {formatEuro(ergebnis.auszahlung.auszahlplanRateVoll, true)} raus, auf
+          den Rest kommen weiter{" "}
           {formatPercent(Math.max(0, eingaben.rendite - eingaben.kosten))}{" "}
           Zinsen. Über {ergebnis.endabrechnung.auszahlplanJahre} Jahre summiert
           sich das auf {formatEuro(ergebnis.endabrechnung.zinsenInAuszahlung)}.
@@ -598,8 +629,14 @@ export function CalculatorApp() {
           {formatEuro(
             ergebnis.auszahlung.restkapital /
               ergebnis.auszahlung.auszahlplanMonate,
+            true,
           )}{" "}
-          im Monat.
+          im Monat. Die Monatsrate ist auf Cent gerundet. Die Summe aller
+          Auszahlungen rechnet mit der ungerundeten Rate, deshalb kann{" "}
+          {formatEuro(ergebnis.auszahlung.auszahlplanRateVoll, true)} ×{" "}
+          {ergebnis.auszahlung.auszahlplanMonate} um wenige Cent von{" "}
+          {formatEuro(ergebnis.endabrechnung.auszahlplanBruttoGesamt, true)}{" "}
+          abweichen.
         </p>
         <div className="mt-3 rounded-2xl bg-muted px-3 py-3">
           <p className="text-xs text-ink-soft">Steuer im Alter</p>
@@ -607,11 +644,14 @@ export function CalculatorApp() {
             Die {formatEuro(ergebnis.endabrechnung.kapital)} werden nicht
             komplett auf einmal versteuert.{" "}
             {ergebnis.auszahlung.teilkapital > 0
-              ? `Im ersten Jahr kommen das Teilkapital von ${formatEuro(ergebnis.auszahlung.teilkapital)} und die Raten dazu. Danach zählen nur noch die Raten, aktuell ${formatEuro(ergebnis.endabrechnung.auszahlplanBruttoJahr)} brutto im Jahr.`
-              : `Jedes Jahr kommen nur die Raten dazu, aktuell ${formatEuro(ergebnis.endabrechnung.auszahlplanBruttoJahr)} brutto.`}{" "}
+              ? `Im ersten Jahr kommen das Teilkapital von ${formatEuro(ergebnis.auszahlung.teilkapital)} und die Raten dazu. Danach zählen nur noch die Raten, aktuell ${formatEuro(ergebnis.endabrechnung.auszahlplanBruttoJahr, true)} brutto im Jahr.`
+              : `Jedes Jahr kommen nur die Raten dazu, aktuell ${formatEuro(ergebnis.endabrechnung.auszahlplanBruttoJahr, true)} brutto.`}{" "}
             Zusammen mit {formatEuro(ergebnis.auszahlung.gesetzlicheRenteMonat)}{" "}
-            gesetzlicher Rente liegt das zu versteuernde Einkommen in den
-            laufenden Jahren bei etwa {formatEuro(ergebnis.endabrechnung.zveImAlter)}.
+            gesetzlicher Rente, nach Abzug von{" "}
+            {formatEuro(ergebnis.auszahlung.kvPvRenteJahr)} Kranken- und
+            Pflegeversicherung auf diese Rente, liegt das zu versteuernde
+            Einkommen in den laufenden Jahren bei etwa{" "}
+            {formatEuro(ergebnis.endabrechnung.zveImAlter)}.
             Der Spitzensteuersatz von 42 % beginnt bei{" "}
             {formatEuro(ergebnis.endabrechnung.spitzensteuersatzAb)}. Auf die
             laufende Depot-Auszahlung zahlst du deshalb etwa{" "}
@@ -680,20 +720,22 @@ export function CalculatorApp() {
         <div className="mt-3 grid gap-2 md:grid-cols-3">
           <MiniStat
             label="Gesetzliche Rente"
-            value={`${formatEuro(ergebnis.auszahlung.gesetzlicheRenteMonat)} / Monat`}
+            value={`${formatEuro(ergebnis.auszahlung.gesetzlicheRenteMonat)} / Monat brutto`}
           />
           <MiniStat
             label="Auszahlplan + Rente"
-            value={`${formatEuro(ergebnis.auszahlung.zusammenAuszahlplanMonat)} / Monat brutto`}
+            value={`${formatEuro(ergebnis.auszahlung.zusammenAuszahlplanMonat, true)} / Monat brutto`}
           />
           <MiniStat
             label="Zusammen netto"
-            value={`${formatEuro(ergebnis.auszahlung.nettoZusammenAuszahlplanMonat)} / Monat`}
+            value={`${formatEuro(ergebnis.auszahlung.nettoZusammenAuszahlplanMonat, true)} / Monat`}
           />
         </div>
         {ergebnis.auszahlung.teilkapital > 0 ? (
           <p className="mt-2 text-sm leading-6 text-ink-soft">
-            Zusammen netto gilt für die laufenden Monate. Das Teilkapital von{" "}
+            Zusammen netto gilt für die laufenden Monate nach Einkommensteuer
+            und nach Kranken- und Pflegeversicherung auf die gesetzliche Rente.
+            Das Teilkapital von{" "}
             {formatEuro(ergebnis.auszahlung.teilkapital)} kommt einmal dazu und
             wird im ersten Jahr versteuert: Steuer etwa{" "}
             {formatEuro(ergebnis.auszahlung.teilkapitalSteuer)}, netto etwa{" "}
@@ -703,18 +745,18 @@ export function CalculatorApp() {
         <div className="mt-3 grid gap-2 md:grid-cols-2">
           <Path
             title="Auszahlplan"
-            amount={`${formatEuro(ergebnis.auszahlung.auszahlplanRateVoll)} / Monat`}
-            text={`Das Kapital wird über einen festen Zeitraum ausgezahlt, mindestens bis 85. Aktuell ${ergebnis.auszahlung.auszahlplanMonate} Monate, das sind ${formatEuro(ergebnis.auszahlung.auszahlplanRateVoll * 12)} im Jahr. Die Rate kann sich alle paar Jahre ändern. Was übrig bleibt, ist vererbbar. Nach dem Ende gibt es keine weiteren Zahlungen. Zusammen mit der gesetzlichen Rente ${formatEuro(ergebnis.auszahlung.zusammenAuszahlplanMonat)} brutto im Monat, nach Steuer in den laufenden Monaten etwa ${formatEuro(ergebnis.auszahlung.nettoZusammenAuszahlplanMonat)} im Monat.`}
+            amount={`${formatEuro(ergebnis.auszahlung.auszahlplanRateVoll, true)} / Monat`}
+            text={`Das Kapital wird über einen festen Zeitraum ausgezahlt, mindestens bis 85. Aktuell ${ergebnis.auszahlung.auszahlplanMonate} Monate, das sind ${formatEuro(ergebnis.auszahlung.auszahlplanRateVoll * 12, true)} im Jahr. Die Rate kann sich alle paar Jahre ändern. Was übrig bleibt, ist vererbbar. Nach dem Ende gibt es keine weiteren Zahlungen. Zusammen mit der gesetzlichen Rente ${formatEuro(ergebnis.auszahlung.zusammenAuszahlplanMonat, true)} brutto im Monat, nach Steuer und Kranken-/Pflegeversicherung der gesetzlichen Rente in den laufenden Monaten etwa ${formatEuro(ergebnis.auszahlung.nettoZusammenAuszahlplanMonat, true)} im Monat.`}
           />
           <Path
             title="Leibrente"
-            amount={`${formatEuro(ergebnis.auszahlung.leibrente)} / Monat`}
-            text={`Das Kapital wird in eine lebenslange Rente umgewandelt. Du bekommst jeden Monat denselben Betrag, solange du lebst. Dafür ist das Kapital danach in der Regel nicht mehr vererbbar. Die Rate hier ist eine Illustration mit 1 % Rechnungszins. Zusammen mit der gesetzlichen Rente ${formatEuro(ergebnis.auszahlung.zusammenLeibrenteMonat)} brutto, nach Steuer in den laufenden Monaten etwa ${formatEuro(ergebnis.auszahlung.nettoZusammenLeibrenteMonat)} im Monat.`}
+            amount={`${formatEuro(ergebnis.auszahlung.leibrente, true)} / Monat`}
+            text={`Das Kapital wird in eine lebenslange Rente umgewandelt. Du bekommst jeden Monat denselben Betrag, solange du lebst. Dafür ist das Kapital danach in der Regel nicht mehr vererbbar. Die Rate hier ist eine Illustration mit 1 % Rechnungszins. Zusammen mit der gesetzlichen Rente ${formatEuro(ergebnis.auszahlung.zusammenLeibrenteMonat, true)} brutto, nach Steuer und Kranken-/Pflegeversicherung der gesetzlichen Rente in den laufenden Monaten etwa ${formatEuro(ergebnis.auszahlung.nettoZusammenLeibrenteMonat, true)} im Monat.`}
           />
           <Path
             title="80 / 20 Mix"
-            amount={`${formatEuro(ergebnis.auszahlung.mischRenteFest)} + ${formatEuro(ergebnis.auszahlung.mischRenteVariabelStart)} / Monat`}
-            text={`80 % des Kapitals werden zur festen Leibrente, die restlichen 20 % bleiben angelegt und zahlen lebenslang einen schwankenden Betrag. Zusammen ${formatEuro(ergebnis.auszahlung.mischRenteGesamt)} aus dem Depot, mit der gesetzlichen Rente ${formatEuro(ergebnis.auszahlung.zusammenMixMonat)} brutto, nach Steuer in den laufenden Monaten etwa ${formatEuro(ergebnis.auszahlung.nettoZusammenMixMonat)} im Monat.`}
+            amount={`${formatEuro(ergebnis.auszahlung.mischRenteFest, true)} + ${formatEuro(ergebnis.auszahlung.mischRenteVariabelStart, true)} / Monat`}
+            text={`Das ist ein Produktmix, keine eigene gesetzliche Auszahlungsform. 80 % des Kapitals werden zur festen Leibrente, die restlichen 20 % bleiben angelegt und zahlen lebenslang einen schwankenden Betrag. Zusammen ${formatEuro(ergebnis.auszahlung.mischRenteGesamt, true)} aus dem Depot, mit der gesetzlichen Rente ${formatEuro(ergebnis.auszahlung.zusammenMixMonat, true)} brutto, nach Steuer und Kranken-/Pflegeversicherung der gesetzlichen Rente in den laufenden Monaten etwa ${formatEuro(ergebnis.auszahlung.nettoZusammenMixMonat, true)} im Monat.`}
           />
           <Path
             title="Bis 30 % auf einmal"
@@ -739,14 +781,19 @@ export function CalculatorApp() {
             beim Auszahlplan zählt dann nur der Ertrag, oft zur Hälfte, bei
             der Leibrente der Ertragsanteil. Aktuell sind etwa{" "}
             {formatPercent(ergebnis.auszahlung.anteilGefoerdert)} des Kapitals
-            gefördert. In den laufenden Jahren zahlst du auf gesetzliche Rente
-            plus Auszahlplan etwa{" "}
+            gefördert. Auf die gesetzliche Rente gehen im Jahr etwa{" "}
+            {formatEuro(ergebnis.auszahlung.kvPvRenteJahr)} an Kranken- und
+            Pflegeversicherung. Diese Beiträge mindern das zu versteuernde
+            Einkommen. Auf dem zertifizierten Depot selbst fallen in der
+            Auszahlung keine Kranken- und Pflegebeiträge an. In den laufenden
+            Jahren zahlst du auf gesetzliche Rente plus Auszahlplan etwa{" "}
             {formatEuro(
-              (ergebnis.auszahlung.zusammenAuszahlplanMonat -
-                ergebnis.auszahlung.nettoZusammenAuszahlplanMonat) *
-                12,
+              ergebnis.auszahlung.gesetzlicheRenteMonat * 12 +
+                ergebnis.auszahlung.auszahlplanRateVoll * 12 -
+                ergebnis.auszahlung.kvPvRenteJahr -
+                ergebnis.auszahlung.nettoZusammenAuszahlplanMonat * 12,
             )}{" "}
-            Steuer. Davon entfallen etwa{" "}
+            Einkommensteuer. Davon entfallen etwa{" "}
             {formatEuro(ergebnis.auszahlung.steuerAuszahlungFolgejahr)}{" "}
             zusätzlich auf die Depot-Auszahlung.
             {ergebnis.auszahlung.teilkapital > 0

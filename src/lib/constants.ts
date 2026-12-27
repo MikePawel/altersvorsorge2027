@@ -41,10 +41,19 @@ export const SOLI_2026 = {
 /** Sozialversicherung 2027 (Stand Kabinett / DRV, Dezember 2026). */
 export const SV_2027 = {
   rvSatzAn: 0.093,
+  rvSatzAnMinijob: 0.036,
   avSatzAn: 0.013,
   kvSatzAn: 0.0875, // 7,3 % + halber durchschnittlicher Zusatzbeitrag 2,9 %
+  kvSatzErmaessigt: 0.14,
+  kvZusatzDurchschnitt: 0.029,
+  kvKrankengeldKuerzung: 0.04,
+  kvSatzRentner: 0.0875, // 7,3 % + halber Zusatzbeitrag, ohne Krankengeldkürzung
+  pvSatzBasis: 0.036,
+  pvSatzKinderlos: 0.045,
   bbgRvAvJahr: 106200,
   bbgKvPvJahr: 76500,
+  bbgKvPvMonat: 6375,
+  bezugsgroesseMonat: 4130,
 } as const;
 
 export const AUSZAHLUNG = {

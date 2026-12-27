@@ -20,6 +20,7 @@ import {
 import {
   ertragsanteilLeibrente,
   grenzsteuersatz,
+  kvPvRenteJahr,
   rentenbesteuerungsanteil,
   schaetzeZve,
   steuerlast,
@@ -87,6 +88,7 @@ export type Ergebnis = {
   eingezahltGesamt: number;
   zulagenGesamt: number;
   erstattungenGesamt: number;
+  wiederanlageGesamt: number;
   renditeGesamt: number;
   kapitalOhneReinvest: number;
   kapitalMitReinvest: number;
@@ -149,6 +151,8 @@ export type Auszahlungswege = {
   teilkapitalNetto: number;
   steuerpflichtigAuszahlplanJahr: number;
   anteilGefoerdert: number;
+  kvPvRenteJahr: number;
+  kvPvRenteMonat: number;
 };
 
 const STARTJAHR = 2027;
@@ -201,6 +205,7 @@ export function berechne(eingaben: Eingaben): Ergebnis {
     kinder: eingaben.kinder,
     alter: eingaben.alter,
     weitereWerbungskosten: eingaben.weitereWerbungskosten,
+    bundesland: eingaben.bundesland,
   });
 
   const zve = eingaben.zveManuell ? Math.max(0, eingaben.zveWert) : zveSchaetzung.zve;
@@ -213,6 +218,7 @@ export function berechne(eingaben: Eingaben): Ergebnis {
     kinder: eingaben.kinder,
     alter: eingaben.alter,
     weitereWerbungskosten: 1230,
+    bundesland: eingaben.bundesland,
   });
   const partnerZve =
     eingaben.veranlagung === "zusammen"
@@ -291,7 +297,8 @@ export function berechne(eingaben: Eingaben): Ergebnis {
     startAlter: eingaben.alter,
     zielAlter: eingaben.auszahlungsbeginn,
     startJahr: STARTJAHR,
-    eigenbeitrag: eingaben.eigenbeitrag + zusaetzlicheErstattung,
+    eigenbeitrag: eingaben.eigenbeitrag,
+    wiederanlage: zusaetzlicheErstattung,
     jaehrlicheZulage,
     bonusEinmalig: zulagen.bonus,
     rendite: eingaben.rendite,
@@ -312,11 +319,12 @@ export function berechne(eingaben: Eingaben): Ergebnis {
   const letzter = projektion.punkte[projektion.punkte.length - 1];
   const kapitalMit67 = letzter?.kapital ?? 0;
   const eingezahltGesamt = letzter?.eingezahltKumuliert ?? 0;
+  const wiederanlageGesamt = letzter?.wiederanlageKumuliert ?? 0;
   const zulagenGesamt = letzter?.zulagenKumuliert ?? 0;
   const erstattungenGesamt = zusaetzlicheErstattung * jahre;
   const renditeGesamt = Math.max(
     0,
-    kapitalMit67 - eingezahltGesamt - zulagenGesamt,
+    kapitalMit67 - eingezahltGesamt - wiederanlageGesamt - zulagenGesamt,
   );
   const kapitalOhneReinvest =
     projektionOhne.punkte[projektionOhne.punkte.length - 1]?.kapital ?? 0;
@@ -365,6 +373,7 @@ export function berechne(eingaben: Eingaben): Ergebnis {
       12 *
       auszahlung.besteuerungsanteilRente +
       auszahlung.steuerpflichtigAuszahlplanJahr -
+      auszahlung.kvPvRenteJahr -
       102,
   );
   const endabrechnung: Endabrechnung = {
@@ -423,6 +432,7 @@ export function berechne(eingaben: Eingaben): Ergebnis {
     eingezahltGesamt,
     zulagenGesamt,
     erstattungenGesamt,
+    wiederanlageGesamt,
     renditeGesamt,
     kapitalOhneReinvest,
     kapitalMitReinvest,
@@ -507,8 +517,9 @@ function berechneAuszahlung(params: {
   const gesetzlicheRenteMonat = Math.max(0, eingaben.renteneinkommenMonat);
   const jahresRenteGesetzlich =
     gesetzlicheRenteMonat * 12 * besteuerungsanteilRente;
+  const kvPvRente = kvPvRenteJahr(gesetzlicheRenteMonat, eingaben.kinder);
   const steuerNurRente = steuerlast({
-    zve: Math.max(0, jahresRenteGesetzlich - 102),
+    zve: Math.max(0, jahresRenteGesetzlich - kvPvRente.summe - 102),
     veranlagung: eingaben.veranlagung,
     kirchensteuerSatz: params.kirchensteuerSatz,
   });
@@ -549,7 +560,10 @@ function berechneAuszahlung(params: {
 
   function steuerAufEinkommen(steuerpflichtigDepot: number) {
     return steuerlast({
-      zve: Math.max(0, jahresRenteGesetzlich + steuerpflichtigDepot - 102),
+      zve: Math.max(
+        0,
+        jahresRenteGesetzlich + steuerpflichtigDepot - kvPvRente.summe - 102,
+      ),
       veranlagung: eingaben.veranlagung,
       kirchensteuerSatz: params.kirchensteuerSatz,
     }).summe;
@@ -621,16 +635,25 @@ function berechneAuszahlung(params: {
     nettoZusammenAuszahlplanMonat:
       gesetzlicheRenteMonat +
       auszahlplanRateVoll -
+      kvPvRente.summe / 12 -
       steuerGesamtAuszahlplanFolge / 12,
     nettoZusammenLeibrenteMonat:
-      gesetzlicheRenteMonat + leibrente - steuerGesamtLeibrenteFolge / 12,
+      gesetzlicheRenteMonat +
+      leibrente -
+      kvPvRente.summe / 12 -
+      steuerGesamtLeibrenteFolge / 12,
     nettoZusammenMixMonat:
-      gesetzlicheRenteMonat + mischRenteGesamt - steuerGesamtMixFolge / 12,
+      gesetzlicheRenteMonat +
+      mischRenteGesamt -
+      kvPvRente.summe / 12 -
+      steuerGesamtMixFolge / 12,
     besteuerungsanteilRente,
     teilkapitalSteuer,
     teilkapitalNetto: Math.max(0, teilkapital - teilkapitalSteuer),
     steuerpflichtigAuszahlplanJahr: steuerpflichtigPlanJahr,
     anteilGefoerdert,
+    kvPvRenteJahr: kvPvRente.summe,
+    kvPvRenteMonat: kvPvRente.summe / 12,
   };
 }
 
