@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AuszahlChart } from "@/components/AuszahlChart";
 import { GrowthChart } from "@/components/GrowthChart";
 import { MonthlySlider } from "@/components/MonthlySlider";
 import {
@@ -460,6 +461,14 @@ export function CalculatorApp() {
               Vergleich normales Depot nach Abgeltungsteuer: etwa{" "}
               {formatEuro(ergebnis.kapitalUngefoerdert)} netto.
             </li>
+            <li>
+              Auszahlplan: Restkapital bleibt angelegt. Start-Rate{" "}
+              {formatEuro(ergebnis.auszahlung.restkapital)} × 80 % /{" "}
+              {ergebnis.auszahlung.auszahlplanMonate} ={" "}
+              {formatEuro(ergebnis.auszahlung.auszahlplanRateVoll, true)}. Alle
+              drei Jahre neu. Mit {eingaben.auszahlplanEnde} Rest{" "}
+              {formatEuro(ergebnis.auszahlung.restAuszahlung)}.
+            </li>
           </ol>
         </details>
       </section>
@@ -589,9 +598,11 @@ export function CalculatorApp() {
           {ergebnis.auszahlung.teilkapital > 0
             ? `Davon kannst du ${formatEuro(ergebnis.auszahlung.teilkapital)} einmalig entnehmen. Der Rest von ${formatEuro(ergebnis.auszahlung.restkapital)} läuft über ${ergebnis.auszahlung.auszahlplanMonate} Monate.`
             : `Der Auszahlplan zahlt dieses Kapital über ${ergebnis.auszahlung.auszahlplanMonate} Monate aus.`}{" "}
-          Solange noch Geld im Vertrag liegt, kommen weiter Zinsen dazu.
-          Deshalb ist die Summe aller Auszahlungen höher als der Topf mit{" "}
-          {eingaben.auszahlungsbeginn}.
+          Das Restkapital bleibt angelegt. Jeden Monat geht nur die Rate raus.
+          Deshalb wächst der Topf weiter, und die Summe aller Auszahlungen kann
+          höher sein als der Topf mit {eingaben.auszahlungsbeginn}. Die Rate
+          startet mit 80 % des Kapitals geteilt durch die Restmonate und wird
+          alle drei Jahre neu gesetzt.
         </p>
         <div className="mt-3 overflow-hidden rounded-2xl bg-muted">
           <AbrechnungZeile
@@ -623,33 +634,80 @@ export function CalculatorApp() {
           {ergebnis.auszahlung.teilkapital > 0
             ? ` Nach der Teilauszahlung bleiben ${formatEuro(ergebnis.auszahlung.restkapital)}.`
             : ""}{" "}
-          Jeden Monat gehen{" "}
-          {formatEuro(ergebnis.auszahlung.auszahlplanRateVoll, true)} raus, auf
-          den Rest kommen weiter{" "}
+          Die erste Rate ist{" "}
+          {formatEuro(ergebnis.auszahlung.auszahlplanRateVoll, true)} im Monat.
+          Auf den Rest kommen weiter{" "}
           {formatPercent(Math.max(0, eingaben.rendite - eingaben.kosten))}{" "}
-          Zinsen. Über {ergebnis.endabrechnung.auszahlplanJahre} Jahre summiert
-          sich das auf {formatEuro(ergebnis.endabrechnung.zinsenInAuszahlung)}.
-          Ohne diese Zinsen läge die Rate bei{" "}
-          {formatEuro(
-            ergebnis.auszahlung.restkapital /
-              ergebnis.auszahlung.auszahlplanMonate,
-            true,
-          )}{" "}
-          im Monat. Die Monatsrate ist auf Cent gerundet. Die Summe aller
-          Auszahlungen rechnet mit der ungerundeten Rate, deshalb kann{" "}
-          {formatEuro(ergebnis.auszahlung.auszahlplanRateVoll, true)} ×{" "}
-          {ergebnis.auszahlung.auszahlplanMonate} um wenige Cent von{" "}
-          {formatEuro(ergebnis.endabrechnung.auszahlplanBruttoGesamt, true)}{" "}
-          abweichen.
+          Zinsen. Am Ende mit {eingaben.auszahlplanEnde} wird das Restkapital
+          von {formatEuro(ergebnis.auszahlung.restAuszahlung)} ausgezahlt.
         </p>
+        <div className="mt-4">
+          <p className="text-sm font-medium">
+            Geldfluss von {eingaben.auszahlungsbeginn} bis{" "}
+            {eingaben.auszahlplanEnde}
+          </p>
+          <p className="mt-1 text-sm leading-6 text-ink-soft">
+            Jedes Jahr bleibt das Geld im Topf angelegt. Entnommen wird nur die
+            Monatsrate. Alle drei Jahre wird die Rate aus dem dann vorhandenen
+            Kapital neu gerechnet.
+          </p>
+          <div className="mt-3">
+            <AuszahlChart
+              jahre={ergebnis.auszahlung.geldfluss}
+              startAlter={eingaben.auszahlungsbeginn}
+              endeAlter={eingaben.auszahlplanEnde}
+            />
+          </div>
+          <div className="mt-3 overflow-x-auto rounded-2xl border border-line">
+            <table className="w-full min-w-[36rem] text-left text-xs">
+              <thead className="bg-muted text-ink-soft">
+                <tr>
+                  <th className="px-3 py-2 font-medium">Alter</th>
+                  <th className="px-3 py-2 font-medium">Topf Anfang</th>
+                  <th className="px-3 py-2 font-medium">Zinsen</th>
+                  <th className="px-3 py-2 font-medium">Rate / Monat</th>
+                  <th className="px-3 py-2 font-medium">Auszahlung</th>
+                  <th className="px-3 py-2 font-medium">Topf Ende</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ergebnis.auszahlung.geldfluss.map((jahr) => (
+                  <tr key={jahr.alter} className="border-t border-line">
+                    <td className="px-3 py-2 tabular-nums">{jahr.alter}</td>
+                    <td className="px-3 py-2 tabular-nums">
+                      {formatEuro(jahr.kapitalStart)}
+                    </td>
+                    <td className="px-3 py-2 tabular-nums">
+                      {formatEuro(jahr.zinsen)}
+                    </td>
+                    <td className="px-3 py-2 tabular-nums">
+                      {formatEuro(jahr.rateMonat, true)}
+                    </td>
+                    <td className="px-3 py-2 tabular-nums">
+                      {formatEuro(jahr.auszahlungJahr + jahr.restAuszahlung)}
+                    </td>
+                    <td className="px-3 py-2 tabular-nums">
+                      {formatEuro(jahr.kapitalEnde)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-xs leading-5 text-ink-soft">
+            Im letzten Jahr enthält die Auszahlung die Monatsraten und das
+            Restkapital von {formatEuro(ergebnis.auszahlung.restAuszahlung)}.
+            Danach ist der Topf leer.
+          </p>
+        </div>
         <div className="mt-3 rounded-2xl bg-muted px-3 py-3">
           <p className="text-xs text-ink-soft">Steuer im Alter</p>
           <p className="mt-1 text-sm leading-6">
             Die {formatEuro(ergebnis.endabrechnung.kapital)} werden nicht
             komplett auf einmal versteuert.{" "}
             {ergebnis.auszahlung.teilkapital > 0
-              ? `Im ersten Jahr kommen das Teilkapital von ${formatEuro(ergebnis.auszahlung.teilkapital)} und die Raten dazu. Danach zählen nur noch die Raten, aktuell ${formatEuro(ergebnis.endabrechnung.auszahlplanBruttoJahr, true)} brutto im Jahr.`
-              : `Jedes Jahr kommen nur die Raten dazu, aktuell ${formatEuro(ergebnis.endabrechnung.auszahlplanBruttoJahr, true)} brutto.`}{" "}
+              ? `Im ersten Jahr kommen das Teilkapital von ${formatEuro(ergebnis.auszahlung.teilkapital)} und die Raten dazu. Danach zählen nur noch die Raten. Am Anfang sind das ${formatEuro(ergebnis.endabrechnung.auszahlplanBruttoJahr, true)} brutto im Jahr, später mehr, weil die Rate neu gesetzt wird.`
+              : `Jedes Jahr kommen nur die Raten dazu. Am Anfang sind das ${formatEuro(ergebnis.endabrechnung.auszahlplanBruttoJahr, true)} brutto, später mehr, weil die Rate neu gesetzt wird.`}{" "}
             Zusammen mit {formatEuro(ergebnis.auszahlung.gesetzlicheRenteMonat)}{" "}
             gesetzlicher Rente, nach Abzug von{" "}
             {formatEuro(ergebnis.auszahlung.kvPvRenteJahr)} Kranken- und
@@ -731,11 +789,11 @@ export function CalculatorApp() {
           />
           <MiniStat
             label="Auszahlplan + Rente"
-            value={`${formatEuro(ergebnis.auszahlung.zusammenAuszahlplanMonat, true)} / Monat brutto`}
+            value={`${formatEuro(ergebnis.auszahlung.zusammenAuszahlplanMonat, true)} / Monat brutto am Anfang`}
           />
           <MiniStat
             label="Zusammen netto"
-            value={`${formatEuro(ergebnis.auszahlung.nettoZusammenAuszahlplanMonat, true)} / Monat`}
+            value={`${formatEuro(ergebnis.auszahlung.nettoZusammenAuszahlplanMonat, true)} / Monat am Anfang`}
           />
         </div>
         {ergebnis.auszahlung.teilkapital > 0 ? (
@@ -752,8 +810,8 @@ export function CalculatorApp() {
         <div className="mt-3 grid gap-2 md:grid-cols-2">
           <Path
             title="Auszahlplan"
-            amount={`${formatEuro(ergebnis.auszahlung.auszahlplanRateVoll, true)} / Monat`}
-            text={`Das Kapital wird über einen festen Zeitraum ausgezahlt, mindestens bis 85. Aktuell ${ergebnis.auszahlung.auszahlplanMonate} Monate, das sind ${formatEuro(ergebnis.auszahlung.auszahlplanRateVoll * 12, true)} im Jahr. Die Rate kann sich alle paar Jahre ändern. Was übrig bleibt, ist vererbbar. Nach dem Ende gibt es keine weiteren Zahlungen. Zusammen mit der gesetzlichen Rente ${formatEuro(ergebnis.auszahlung.zusammenAuszahlplanMonat, true)} brutto im Monat, nach Steuer und Kranken-/Pflegeversicherung der gesetzlichen Rente in den laufenden Monaten etwa ${formatEuro(ergebnis.auszahlung.nettoZusammenAuszahlplanMonat, true)} im Monat.`}
+            amount={`${formatEuro(ergebnis.auszahlung.auszahlplanRateVoll, true)} / Monat am Anfang`}
+            text={`Das Restkapital bleibt angelegt. Jeden Monat geht nur die Rate raus. Die erste Rate ist 80 % des Kapitals geteilt durch ${ergebnis.auszahlung.auszahlplanMonate} Monate. Alle drei Jahre wird sie neu gesetzt. Am Ende mit ${eingaben.auszahlplanEnde} kommt das Restkapital von ${formatEuro(ergebnis.auszahlung.restAuszahlung)} dazu. Was vorher übrig bleibt, ist vererbbar. Nach dem Ende gibt es keine weiteren Zahlungen. Zusammen mit der gesetzlichen Rente ${formatEuro(ergebnis.auszahlung.zusammenAuszahlplanMonat, true)} brutto im Monat am Anfang, nach Steuer und Kranken-/Pflegeversicherung der gesetzlichen Rente etwa ${formatEuro(ergebnis.auszahlung.nettoZusammenAuszahlplanMonat, true)} im Monat.`}
           />
           <Path
             title="Leibrente"

@@ -1,4 +1,5 @@
 import {
+  AUSZAHLUNG,
   BUNDESLAENDER,
   EST_2026,
   FOERDERUNG,
@@ -15,6 +16,8 @@ import {
   monatlicheRate,
   projiziereKapital,
   projiziereUngefoerdert,
+  simuliereAuszahlplan,
+  type AuszahlJahr,
   type JahresPunkt,
 } from "./projektion";
 import {
@@ -127,6 +130,12 @@ export type Auszahlungswege = {
   auszahlplanMonate: number;
   auszahlplanErsteRate80: number;
   auszahlplanRateVoll: number;
+  geldfluss: AuszahlJahr[];
+  restAuszahlung: number;
+  steuerPlanJahre: number[];
+  steuerPlanGesamt: number;
+  planBruttoGesamt: number;
+  planZinsenGesamt: number;
   leibrente: number;
   leibrenteMitGarantieHinweis: string;
   mischRenteFest: number;
@@ -358,14 +367,10 @@ export function berechne(eingaben: Eingaben): Ergebnis {
   });
 
   const auszahlplanJahre = auszahlung.auszahlplanMonate / 12;
-  const steuerSpaeter = auszahlung.steuerAuszahlungJahr;
-  const steuerFolgejahre = auszahlung.steuerAuszahlungFolgejahr;
-  const steuerAufDepotGesamt =
-    steuerSpaeter + steuerFolgejahre * Math.max(0, auszahlplanJahre - 1);
+  const steuerAufDepotGesamt = auszahlung.steuerPlanGesamt;
   const auszahlplanBruttoJahr = auszahlung.auszahlplanRateVoll * 12;
   const auszahlplanBruttoGesamt =
-    auszahlung.teilkapital +
-    auszahlung.auszahlplanRateVoll * auszahlung.auszahlplanMonate;
+    auszahlung.teilkapital + auszahlung.planBruttoGesamt;
   const auszahlplanNettoGesamt = auszahlplanBruttoGesamt - steuerAufDepotGesamt;
   const eigeneEinzahlung = eingaben.eigenbeitrag * jahre;
   const erstattungBehalten = eingaben.erstattungWiederanlegen
@@ -387,7 +392,7 @@ export function berechne(eingaben: Eingaben): Ergebnis {
     eingezahlt: eigeneEinzahlung,
     zulagen: zulagenGesamt,
     zinsen: renditeGesamt,
-    zinsenInAuszahlung: Math.max(0, auszahlplanBruttoGesamt - kapitalMit67),
+    zinsenInAuszahlung: Math.max(0, auszahlung.planZinsenGesamt),
     auszahlplanJahre,
     auszahlplanBruttoJahr,
     auszahlplanBruttoGesamt,
@@ -505,8 +510,20 @@ function berechneAuszahlung(params: {
   const monate = Math.max(1, (ende - start) * 12);
   const restzins = Math.max(0, eingaben.rendite - eingaben.kosten);
 
-  const auszahlplanErsteRate80 = auszahlplanErsteRate(restkapital, monate, 0.8);
-  const auszahlplanRateVoll = monatlicheRate(restkapital, monate, restzins);
+  const plan = simuliereAuszahlplan({
+    kapital: restkapital,
+    startAlter: start,
+    endeAlter: ende,
+    rendite: restzins,
+    quote: AUSZAHLUNG.auszahlplanMindestanteil,
+    neuBerechnungJahre: AUSZAHLUNG.auszahlplanNeuberechnungJahre,
+  });
+  const auszahlplanErsteRate80 = auszahlplanErsteRate(
+    restkapital,
+    monate,
+    AUSZAHLUNG.auszahlplanMindestanteil,
+  );
+  const auszahlplanRateVoll = plan.startRate;
 
   const restleben = Math.max(16, 90 - start);
   const leibrente = leibrenteMonatlich(restkapital, restleben, 0.01);
@@ -584,11 +601,16 @@ function berechneAuszahlung(params: {
     );
   }
 
+  const erstePlanJahr = plan.jahre[0];
+  const zweitePlanJahr = plan.jahre[1] ?? erstePlanJahr;
   const steuerpflichtigPlanJahr = steuerpflichtigAuszahlplan(
-    auszahlplanRateVoll * 12,
+    erstePlanJahr?.auszahlungJahr ?? 0,
   );
   const steuerpflichtigPlanErstesJahr = steuerpflichtigAuszahlplan(
-    auszahlplanRateVoll * 12 + teilkapital,
+    (erstePlanJahr?.auszahlungJahr ?? 0) + teilkapital,
+  );
+  const steuerpflichtigPlanFolgejahr = steuerpflichtigAuszahlplan(
+    zweitePlanJahr?.auszahlungJahr ?? 0,
   );
   const steuerpflichtigLeibrenteJahr = steuerpflichtigLeibrente(leibrente * 12);
   const steuerpflichtigLeibrenteErstesJahr =
@@ -598,7 +620,21 @@ function berechneAuszahlung(params: {
     steuerpflichtigMix + steuerpflichtigAuszahlplan(teilkapital);
 
   const steuerAuszahlungJahr = steuerAufDepot(steuerpflichtigPlanErstesJahr);
-  const steuerAuszahlungFolgejahr = steuerAufDepot(steuerpflichtigPlanJahr);
+  const steuerAuszahlungFolgejahr = steuerAufDepot(
+    teilkapital > 0 ? steuerpflichtigPlanFolgejahr : steuerpflichtigPlanJahr,
+  );
+  const steuerPlanJahre = plan.jahre.map((jahr, index) => {
+    const brutto =
+      jahr.auszahlungJahr +
+      (index === 0 ? teilkapital : 0) +
+      jahr.restAuszahlung;
+    return steuerAufDepot(steuerpflichtigAuszahlplan(brutto));
+  });
+  const steuerPlanGesamt = steuerPlanJahre.reduce(
+    (summe, steuer) => summe + steuer,
+    0,
+  );
+  const steuerPlanOhneTeilErstesJahr = steuerAufDepot(steuerpflichtigPlanJahr);
   const steuerLeibrenteJahr = steuerAufDepot(steuerpflichtigLeibrenteErstesJahr);
   const steuerLeibrenteFolgejahr = steuerAufDepot(steuerpflichtigLeibrenteJahr);
   const steuerMixJahr = steuerAufDepot(steuerpflichtigMixErstesJahr);
@@ -610,7 +646,7 @@ function berechneAuszahlung(params: {
   const steuerGesamtMixFolge = steuerAufEinkommen(steuerpflichtigMix);
   const teilkapitalSteuer = Math.max(
     0,
-    steuerAuszahlungJahr - steuerAuszahlungFolgejahr,
+    steuerAuszahlungJahr - steuerPlanOhneTeilErstesJahr,
   );
 
   return {
@@ -620,6 +656,12 @@ function berechneAuszahlung(params: {
     auszahlplanMonate: monate,
     auszahlplanErsteRate80,
     auszahlplanRateVoll,
+    geldfluss: plan.jahre,
+    restAuszahlung: plan.restAuszahlung,
+    steuerPlanJahre,
+    steuerPlanGesamt,
+    planBruttoGesamt: plan.bruttoGesamt,
+    planZinsenGesamt: plan.zinsenGesamt,
     leibrente,
     leibrenteMitGarantieHinweis:
       "Optional 10 oder 20 Jahre Rentengarantiezeit: Die Rate sinkt dafür etwas, Hinterbliebene erhalten die Rente in dieser Zeit weiter.",

@@ -63,6 +63,7 @@ export const AUSZAHLUNG = {
   auszahlplanMindestalter: 85,
   teilkapitalQuote: 0.3,
   auszahlplanMindestanteil: 0.8,
+  auszahlplanNeuberechnungJahre: 3,
 } as const;
 
 export const BUNDESLAENDER = [
