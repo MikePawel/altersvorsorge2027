@@ -84,16 +84,17 @@ export function projiziereUngefoerdert(params: {
   rendite: number;
   kosten: number;
   abgeltung: number;
-}): number {
-  const netto = params.rendite - params.kosten;
+}): { brutto: number; steuer: number; netto: number } {
+  const nettoRendite = params.rendite - params.kosten;
   let kapital = 0;
   let eingezahlt = 0;
   for (let i = 0; i < params.jahre; i += 1) {
-    kapital = (kapital + params.eigenbeitrag) * (1 + netto);
+    kapital = (kapital + params.eigenbeitrag) * (1 + nettoRendite);
     eingezahlt += params.eigenbeitrag;
   }
   const gewinn = Math.max(0, kapital - eingezahlt);
-  return kapital - gewinn * params.abgeltung;
+  const steuer = gewinn * params.abgeltung;
+  return { brutto: kapital, steuer, netto: kapital - steuer };
 }
 
 /** Monatliche Rate, wenn das Kapital über n Monate bei Restzins r aufgezehrt wird. */

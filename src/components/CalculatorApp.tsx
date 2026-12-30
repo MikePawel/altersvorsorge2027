@@ -26,7 +26,11 @@ const STEUERKLASSEN: { id: Steuerklasse; text: string }[] = [
 
 export function CalculatorApp() {
   const [eingaben, setEingaben] = useState<Eingaben>(defaultEingaben);
+  const [vergleichMitTeilkapital, setVergleichMitTeilkapital] = useState(true);
   const ergebnis = useMemo(() => berechne(eingaben), [eingaben]);
+  const vergleich = vergleichMitTeilkapital
+    ? ergebnis.endabrechnung.vergleich30
+    : ergebnis.endabrechnung.vergleichOhne;
 
   function patch(partial: Partial<Eingaben>) {
     setEingaben((prev) => ({ ...prev, ...partial }));
@@ -538,62 +542,223 @@ export function CalculatorApp() {
 
       <section className="card mb-4 p-4 md:p-5">
         <h2 className="text-lg font-semibold">Lohnt sich das?</h2>
-        <div className="mt-4 grid gap-2 md:grid-cols-3">
-          <div className="rounded-2xl bg-muted px-4 py-4">
-            <p className="text-xs text-ink-soft">Selbst eingezahlt</p>
-            <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight">
-              {formatEuro(ergebnis.endabrechnung.eingezahlt)}
-            </p>
-            <p className="mt-1 text-xs leading-5 text-ink-soft">
-              {`mit Zins bis ${eingaben.auszahlplanEnde}: ${formatEuro(ergebnis.endabrechnung.eingezahltMitZins)}`}
-            </p>
+        <div className="mt-3">
+          <p className="text-xs font-medium text-ink-soft">Auszahlung im Vergleich</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setVergleichMitTeilkapital(true)}
+              className={`rounded-full border px-3 py-1.5 text-sm ${
+                vergleichMitTeilkapital
+                  ? "border-ink bg-ink text-white"
+                  : "border-line bg-white text-ink"
+              }`}
+            >
+              30 % direkt
+            </button>
+            <button
+              type="button"
+              onClick={() => setVergleichMitTeilkapital(false)}
+              className={`rounded-full border px-3 py-1.5 text-sm ${
+                vergleichMitTeilkapital
+                  ? "border-line bg-white text-ink"
+                  : "border-ink bg-ink text-white"
+              }`}
+            >
+              Ohne 30 %
+            </button>
           </div>
-          <div className="rounded-2xl bg-muted px-4 py-4">
-            <p className="text-xs text-ink-soft">Staat hat eingezahlt</p>
-            <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-staat">
-              {formatEuro(ergebnis.endabrechnung.foerderungVomStaat)}
-            </p>
-            <p className="mt-1 text-xs leading-5 text-ink-soft">
-              {ergebnis.endabrechnung.erstattungBehalten > 0
-                ? `mit Zins bis ${eingaben.auszahlplanEnde}: ${formatEuro(ergebnis.endabrechnung.staatMitZins - ergebnis.endabrechnung.erstattungBehalten)} im Depot, dazu ${formatEuro(ergebnis.endabrechnung.erstattungBehalten)} Erstattung`
-                : `mit Zins bis ${eingaben.auszahlplanEnde}: ${formatEuro(ergebnis.endabrechnung.staatMitZins)}`}
-            </p>
-          </div>
-          <div className="rounded-2xl bg-muted px-4 py-4">
-            <p className="text-xs text-ink-soft">Staat nimmt wieder</p>
-            <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight">
-              {formatEuro(ergebnis.endabrechnung.steuerAufDepotGesamt)}
-            </p>
-            <p className="mt-1 text-xs leading-5 text-ink-soft">
-              Steuer bis {eingaben.auszahlplanEnde}
-            </p>
-          </div>
+        </div>
+        <div className="mt-3 overflow-x-auto rounded-2xl border border-line">
+          <p className="border-b border-line bg-muted px-3 py-2 text-xs leading-5 text-ink-soft">
+            {vergleichMitTeilkapital
+              ? `Annahme: Mit ${eingaben.auszahlungsbeginn} werden 30 % direkt ausgezahlt. Beide Seiten mit Zins bis ${eingaben.auszahlungsbeginn}.`
+              : `Annahme: Mit ${eingaben.auszahlungsbeginn} wird nichts auf einmal ausgezahlt. Beide Seiten mit Zins bis ${eingaben.auszahlungsbeginn}.`}
+          </p>
+          <table className="w-full text-left text-xs">
+            <thead className="bg-muted text-ink-soft">
+              <tr>
+                <th className="px-3 py-2 font-medium"></th>
+                <th className="px-3 py-2 font-medium">Depot</th>
+                <th className="px-3 py-2 font-medium">Privat</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="border-t border-line">
+                <td className="px-3 py-2 text-ink-soft">Selbst eingezahlt</td>
+                <td className="px-3 py-2 tabular-nums">
+                  {formatEuro(ergebnis.endabrechnung.eingezahlt)}
+                </td>
+                <td className="px-3 py-2 tabular-nums">
+                  {formatEuro(ergebnis.endabrechnung.eingezahlt)}
+                </td>
+              </tr>
+              <tr className="border-t border-line">
+                <td className="px-3 py-2 text-ink-soft">Staat zahlt ein</td>
+                <td className="px-3 py-2 tabular-nums">
+                  {formatEuro(ergebnis.endabrechnung.foerderungVomStaat)}
+                </td>
+                <td className="px-3 py-2 tabular-nums">{formatEuro(0)}</td>
+              </tr>
+              <tr className="border-t border-line">
+                <td className="px-3 py-2 text-ink-soft">
+                  Mit Zins bis {eingaben.auszahlungsbeginn}
+                </td>
+                <td className="px-3 py-2 tabular-nums">
+                  {formatEuro(ergebnis.endabrechnung.kapital)}
+                  <span className="mt-0.5 block text-ink-soft">brutto</span>
+                </td>
+                <td className="px-3 py-2 tabular-nums">
+                  {formatEuro(ergebnis.endabrechnung.privatBrutto)}
+                  <span className="mt-0.5 block text-ink-soft">brutto</span>
+                </td>
+              </tr>
+              {vergleichMitTeilkapital ? (
+                <>
+                  <tr className="border-t border-line">
+                    <td className="px-3 py-2 text-ink-soft">
+                      30 % mit {eingaben.auszahlungsbeginn}
+                    </td>
+                    <td className="px-3 py-2 tabular-nums">
+                      {formatEuro(vergleich.depotEinmal)}
+                      <span className="mt-0.5 block text-ink-soft">brutto</span>
+                    </td>
+                    <td className="px-3 py-2 tabular-nums">
+                      {formatEuro(vergleich.privatEinmal)}
+                      <span className="mt-0.5 block text-ink-soft">brutto</span>
+                    </td>
+                  </tr>
+                  <tr className="border-t border-line bg-muted">
+                    <td className="px-3 py-2 font-medium">
+                      Steuer auf diese 30 %
+                    </td>
+                    <td className="px-3 py-2 font-medium tabular-nums">
+                      {formatEuro(vergleich.depotSteuerEinmal)}
+                      <span className="mt-0.5 block font-normal text-ink-soft">
+                        mit {formatEuro(eingaben.renteneinkommenMonat)} Rente
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 font-medium tabular-nums">
+                      {formatEuro(vergleich.privatSteuerEinmal)}
+                      <span className="mt-0.5 block font-normal text-ink-soft">
+                        Abgeltungsteuer
+                      </span>
+                    </td>
+                  </tr>
+                  <tr className="border-t border-line">
+                    <td className="px-3 py-2 font-medium">
+                      Netto aus den 30 %
+                    </td>
+                    <td className="px-3 py-2 font-medium tabular-nums">
+                      {formatEuro(vergleich.depotNettoEinmal)}
+                    </td>
+                    <td className="px-3 py-2 font-medium tabular-nums">
+                      {formatEuro(vergleich.privatNettoEinmal)}
+                    </td>
+                  </tr>
+                </>
+              ) : null}
+              {vergleichMitTeilkapital ? (
+                <tr className="border-t border-line">
+                  <td className="px-3 py-2 text-ink-soft">Rest im Topf</td>
+                  <td className="px-3 py-2 tabular-nums">
+                    {formatEuro(vergleich.depotRest)}
+                    <span className="mt-0.5 block text-ink-soft">brutto</span>
+                  </td>
+                  <td className="px-3 py-2 tabular-nums">
+                    {formatEuro(vergleich.privatRest)}
+                    <span className="mt-0.5 block text-ink-soft">brutto</span>
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-xs leading-5 text-ink-soft">
+          {vergleichMitTeilkapital
+            ? `Die restlichen 70 % bleiben angelegt und werden bis ${eingaben.auszahlplanEnde} ausgezahlt. Privat nimmst du dir denselben Anteil raus wie aus dem Altersdepot. Die Steuer beim Depot hängt von der gesetzlichen Rente ab, aktuell ${formatEuro(eingaben.renteneinkommenMonat)} brutto im Monat.`
+            : `Das ganze Kapital bleibt angelegt und wird bis ${eingaben.auszahlplanEnde} ausgezahlt. Privat nimmst du dir denselben Anteil raus wie aus dem Altersdepot. Die Steuer beim Depot hängt von der gesetzlichen Rente ab, aktuell ${formatEuro(eingaben.renteneinkommenMonat)} brutto im Monat.`}
+        </p>
+        <div className="mt-3 overflow-x-auto rounded-2xl border border-line">
+          <p className="border-b border-line bg-muted px-3 py-2 text-xs leading-5 text-ink-soft">
+            {`Beide Seiten zahlen bis ${eingaben.auszahlplanEnde} denselben Anteil aus.`}
+          </p>
+          <table className="w-full text-left text-xs">
+            <thead className="bg-muted text-ink-soft">
+              <tr>
+                <th className="px-3 py-2 font-medium"></th>
+                <th className="px-3 py-2 font-medium">Depot</th>
+                <th className="px-3 py-2 font-medium">Privat</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="border-t border-line">
+                <td className="px-3 py-2 text-ink-soft">
+                  Auszahlung bis {eingaben.auszahlplanEnde}
+                </td>
+                <td className="px-3 py-2 tabular-nums">
+                  {formatEuro(vergleich.depotAuszahlungBisEnde)}
+                  <span className="mt-0.5 block text-ink-soft">brutto</span>
+                </td>
+                <td className="px-3 py-2 tabular-nums">
+                  {formatEuro(vergleich.privatAuszahlungBisEnde)}
+                  <span className="mt-0.5 block text-ink-soft">brutto</span>
+                </td>
+              </tr>
+              <tr className="border-t border-line bg-muted">
+                <td className="px-3 py-2 font-medium">Staat nimmt Steuer</td>
+                <td className="px-3 py-2 font-medium tabular-nums">
+                  {formatEuro(vergleich.depotSteuerBisEnde)}
+                  <span className="mt-0.5 block font-normal text-ink-soft">
+                    auf die ganze Auszahlung
+                  </span>
+                </td>
+                <td className="px-3 py-2 font-medium tabular-nums">
+                  {formatEuro(vergleich.privatSteuerBisEnde)}
+                  <span className="mt-0.5 block font-normal text-ink-soft">
+                    Abgeltungsteuer
+                  </span>
+                </td>
+              </tr>
+              <tr className="border-t border-line">
+                <td className="px-3 py-2 font-medium">Überbleibt</td>
+                <td className="px-3 py-2 font-medium tabular-nums">
+                  {formatEuro(vergleich.depotNettoBisEnde)}
+                </td>
+                <td className="px-3 py-2 font-medium tabular-nums">
+                  {formatEuro(vergleich.privatNettoBisEnde)}
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
         <div className="mt-3 rounded-2xl border border-line bg-muted px-4 py-4">
           <p className="text-xs text-ink-soft">Unterm Strich</p>
           <p
             className={`mt-1 text-lg font-semibold leading-7 ${
-              ergebnis.endabrechnung.vorteilGegenueberDepot >= 0
-                ? "text-staat"
-                : "text-ink"
+              vergleich.vorteilNachSteuer >= 0 ? "text-staat" : "text-ink"
             }`}
           >
-            {ergebnis.endabrechnung.vorteilGegenueberDepot >= 0
-              ? `Ja, es lohnt sich. Nach Steuer bleiben ${formatEuro(ergebnis.endabrechnung.gesamtZurueck)} netto.`
-              : `Gegenüber einem normalen Depot bleibt ein Minus. Nach Steuer bleiben ${formatEuro(ergebnis.endabrechnung.gesamtZurueck)} netto.`}
+            {vergleich.vorteilNachSteuer >= 0
+              ? `Ja, es lohnt sich. Nach Steuer bleiben bis ${eingaben.auszahlplanEnde} im Depot ${formatEuro(vergleich.depotNettoBisEnde)}.`
+              : `Nach Steuer bleibt bis ${eingaben.auszahlplanEnde} privat mehr übrig.`}
           </p>
           <p className="mt-2 text-sm leading-6 text-ink-soft">
-            {ergebnis.endabrechnung.mehrAlsEingezahlt >= 0
-              ? `Das sind ${formatEuro(ergebnis.endabrechnung.mehrAlsEingezahlt)} mehr als du selbst eingezahlt hast.`
-              : `Das sind ${formatEuro(Math.abs(ergebnis.endabrechnung.mehrAlsEingezahlt))} weniger als du selbst eingezahlt hast.`}{" "}
-            Gegenüber demselben eigenen Geld in einem normalen Depot:{" "}
-            {ergebnis.endabrechnung.vorteilGegenueberDepot >= 0 ? "Plus" : "Minus"}{" "}
-            {formatEuro(Math.abs(ergebnis.endabrechnung.vorteilGegenueberDepot))}
-            . Die spätere Steuer fällt auf die ganze Auszahlung, also auf deine
-            Einzahlungen, die Zulagen und die Zinsen.
-            {ergebnis.endabrechnung.erstattungBehalten > 0
-              ? ` Die ${formatEuro(ergebnis.endabrechnung.erstattungBehalten)} Steuererstattung hast du schon während der Ansparzeit bekommen. Sie steckt in den ${formatEuro(ergebnis.endabrechnung.gesamtZurueck)}. Aus dem Vertrag selbst kommen nach Steuer ${formatEuro(ergebnis.endabrechnung.auszahlplanNettoGesamt)}.`
-              : " Die Steuererstattung liegt schon im Vertrag, weil sie wieder angelegt wurde."}
+            {vergleichMitTeilkapital
+              ? `Mit ${eingaben.auszahlungsbeginn} kommen aus den 30 % im Depot ${formatEuro(vergleich.depotNettoEinmal)} netto, privat ${formatEuro(vergleich.privatNettoEinmal)} netto. Bis ${eingaben.auszahlplanEnde} nimmt der Staat vom Depot ${formatEuro(vergleich.depotSteuerBisEnde)}, danach bleiben ${formatEuro(vergleich.depotNettoBisEnde)}. Privat nimmt der Staat ${formatEuro(vergleich.privatSteuerBisEnde)} Abgeltungsteuer, danach bleiben ${formatEuro(vergleich.privatNettoBisEnde)}. Das sind ${
+                  vergleich.vorteilNachSteuer >= 0 ? "Plus" : "Minus"
+                } ${formatEuro(Math.abs(vergleich.vorteilNachSteuer))} für das Depot.${
+                  ergebnis.endabrechnung.erstattungBehalten > 0
+                    ? ` Die ${formatEuro(ergebnis.endabrechnung.erstattungBehalten)} behaltene Steuererstattung steckt in den ${formatEuro(vergleich.depotNettoBisEnde)}.`
+                    : ""
+                }`
+              : `Bis ${eingaben.auszahlplanEnde} nimmt der Staat vom Depot ${formatEuro(vergleich.depotSteuerBisEnde)}, danach bleiben ${formatEuro(vergleich.depotNettoBisEnde)}. Privat nimmt der Staat ${formatEuro(vergleich.privatSteuerBisEnde)} Abgeltungsteuer, danach bleiben ${formatEuro(vergleich.privatNettoBisEnde)}. Das sind ${
+                  vergleich.vorteilNachSteuer >= 0 ? "Plus" : "Minus"
+                } ${formatEuro(Math.abs(vergleich.vorteilNachSteuer))} für das Depot.${
+                  ergebnis.endabrechnung.erstattungBehalten > 0
+                    ? ` Die ${formatEuro(ergebnis.endabrechnung.erstattungBehalten)} behaltene Steuererstattung steckt in den ${formatEuro(vergleich.depotNettoBisEnde)}.`
+                    : ""
+                }`}
           </p>
         </div>
       </section>

@@ -122,7 +122,31 @@ export type Endabrechnung = {
   staatNetto: number;
   mehrAlsEingezahlt: number;
   vergleichNormalesDepot: number;
+  privatBrutto: number;
+  privatSteuer: number;
+  steuerSatzGesamt: number;
   vorteilGegenueberDepot: number;
+  vergleich30: VergleichSzenario;
+  vergleichOhne: VergleichSzenario;
+};
+
+export type VergleichSzenario = {
+  quote: number;
+  depotEinmal: number;
+  privatEinmal: number;
+  depotSteuerEinmal: number;
+  privatSteuerEinmal: number;
+  depotNettoEinmal: number;
+  privatNettoEinmal: number;
+  depotRest: number;
+  privatRest: number;
+  depotAuszahlungBisEnde: number;
+  privatAuszahlungBisEnde: number;
+  depotSteuerBisEnde: number;
+  privatSteuerBisEnde: number;
+  depotNettoBisEnde: number;
+  privatNettoBisEnde: number;
+  vorteilNachSteuer: number;
 };
 
 export type Auszahlungswege = {
@@ -164,6 +188,7 @@ export type Auszahlungswege = {
   teilkapitalNetto: number;
   steuerpflichtigAuszahlplanJahr: number;
   anteilGefoerdert: number;
+  ungGewinnAnteil: number;
   kvPvRenteJahr: number;
   kvPvRenteMonat: number;
 };
@@ -321,13 +346,14 @@ export function berechne(eingaben: Eingaben): Ergebnis {
     ? projektionMit
     : projektionOhne;
 
-  const kapitalUngefoerdert = projiziereUngefoerdert({
+  const privat = projiziereUngefoerdert({
     jahre,
     eigenbeitrag: eingaben.eigenbeitrag,
     rendite: eingaben.rendite,
     kosten: eingaben.kosten,
     abgeltung: 0.26375 * (1 + kirchensteuerSatz),
   });
+  const kapitalUngefoerdert = privat.netto;
 
   const letzter = projektion.punkte[projektion.punkte.length - 1];
   const kapitalMit67 = letzter?.kapital ?? 0;
@@ -394,6 +420,28 @@ export function berechne(eingaben: Eingaben): Ergebnis {
   const eingezahltMitZins = toepfeMitZins.eigen * auszahlFaktor;
   const staatMitZins =
     toepfeMitZins.staatImVertrag * auszahlFaktor + erstattungBehalten;
+  const abgeltung = 0.26375 * (1 + kirchensteuerSatz);
+  const vergleichParams = {
+    kapital: kapitalMit67,
+    privatBrutto: privat.brutto,
+    eigeneEinzahlung,
+    erstattungBehalten,
+    eingaben,
+    kirchensteuerSatz,
+    jahre,
+    kapitalGefoerdert: toepfe.gefoerdert * topfSkala,
+    kapitalUngefoerdert: toepfe.ungefoerdert * topfSkala,
+    ungefoerderteBeitraege: toepfe.ungefoerderteBeitraege,
+    abgeltung,
+  };
+  const vergleich30 = berechneVergleich({
+    ...vergleichParams,
+    quote: AUSZAHLUNG.teilkapitalQuote,
+  });
+  const vergleichOhne = berechneVergleich({
+    ...vergleichParams,
+    quote: 0,
+  });
   const zveImAlter = Math.max(
     0,
     auszahlung.gesetzlicheRenteMonat *
@@ -429,7 +477,15 @@ export function berechne(eingaben: Eingaben): Ergebnis {
     staatNetto: foerderungVomStaat - steuerAufDepotGesamt,
     mehrAlsEingezahlt: gesamtZurueck - eigeneEinzahlung,
     vergleichNormalesDepot: kapitalUngefoerdert,
+    privatBrutto: privat.brutto,
+    privatSteuer: privat.steuer,
+    steuerSatzGesamt:
+      auszahlplanBruttoGesamt > 0
+        ? steuerAufDepotGesamt / auszahlplanBruttoGesamt
+        : 0,
     vorteilGegenueberDepot: gesamtZurueck - kapitalUngefoerdert,
+    vergleich30,
+    vergleichOhne,
   };
 
   return {
@@ -469,6 +525,81 @@ export function berechne(eingaben: Eingaben): Ergebnis {
     kapitalMitReinvest,
     auszahlung,
     endabrechnung,
+  };
+}
+
+function berechneVergleich(params: {
+  quote: number;
+  kapital: number;
+  privatBrutto: number;
+  eigeneEinzahlung: number;
+  erstattungBehalten: number;
+  eingaben: Eingaben;
+  kirchensteuerSatz: number;
+  jahre: number;
+  kapitalGefoerdert: number;
+  kapitalUngefoerdert: number;
+  ungefoerderteBeitraege: number;
+  abgeltung: number;
+}): VergleichSzenario {
+  const quote = Math.min(0.3, Math.max(0, params.quote));
+  const vergleichAuszahlung = berechneAuszahlung({
+    kapital: params.kapital,
+    eingaben: { ...params.eingaben, teilkapitalQuote: quote },
+    kirchensteuerSatz: params.kirchensteuerSatz,
+    jahre: params.jahre,
+    kapitalGefoerdert: params.kapitalGefoerdert,
+    kapitalUngefoerdert: params.kapitalUngefoerdert,
+    ungefoerderteBeitraege: params.ungefoerderteBeitraege,
+  });
+  const depotEinmal = vergleichAuszahlung.teilkapital;
+  const depotSteuerEinmal = vergleichAuszahlung.teilkapitalSteuer;
+  const depotNettoEinmal = vergleichAuszahlung.teilkapitalNetto;
+  const depotRest = vergleichAuszahlung.restkapital;
+  const depotAuszahlungBisEnde =
+    vergleichAuszahlung.teilkapital + vergleichAuszahlung.planBruttoGesamt;
+  const depotSteuerBisEnde = vergleichAuszahlung.steuerPlanGesamt;
+  const depotNettoBisEnde =
+    depotAuszahlungBisEnde - depotSteuerBisEnde + params.erstattungBehalten;
+  const privatEinmal = params.privatBrutto * quote;
+  const privatRest = params.privatBrutto - privatEinmal;
+  const privatGewinnAnteil =
+    params.privatBrutto > 0
+      ? Math.max(0, 1 - params.eigeneEinzahlung / params.privatBrutto)
+      : 0;
+  const privatSteuerEinmal = privatEinmal * privatGewinnAnteil * params.abgeltung;
+  const privatNettoEinmal = privatEinmal - privatSteuerEinmal;
+  const privatPlan = simuliereAuszahlplan({
+    kapital: privatRest,
+    startAlter: params.eingaben.auszahlungsbeginn,
+    endeAlter: params.eingaben.auszahlplanEnde,
+    rendite: Math.max(0, params.eingaben.rendite - params.eingaben.kosten),
+    quote: AUSZAHLUNG.auszahlplanMindestanteil,
+    neuBerechnungJahre: AUSZAHLUNG.auszahlplanNeuberechnungJahre,
+  });
+  const privatAuszahlungBisEnde = privatEinmal + privatPlan.bruttoGesamt;
+  const privatSteuerBisEnde =
+    Math.max(0, privatAuszahlungBisEnde - params.eigeneEinzahlung) *
+    params.abgeltung;
+  const privatNettoBisEnde = privatAuszahlungBisEnde - privatSteuerBisEnde;
+
+  return {
+    quote,
+    depotEinmal,
+    privatEinmal,
+    depotSteuerEinmal,
+    privatSteuerEinmal,
+    depotNettoEinmal,
+    privatNettoEinmal,
+    depotRest,
+    privatRest,
+    depotAuszahlungBisEnde,
+    privatAuszahlungBisEnde,
+    depotSteuerBisEnde,
+    privatSteuerBisEnde,
+    depotNettoBisEnde,
+    privatNettoBisEnde,
+    vorteilNachSteuer: depotNettoBisEnde - privatNettoBisEnde,
   };
 }
 
@@ -747,6 +878,7 @@ function berechneAuszahlung(params: {
     teilkapitalNetto: Math.max(0, teilkapital - teilkapitalSteuer),
     steuerpflichtigAuszahlplanJahr: steuerpflichtigPlanJahr,
     anteilGefoerdert,
+    ungGewinnAnteil,
     kvPvRenteJahr: kvPvRente.summe,
     kvPvRenteMonat: kvPvRente.summe / 12,
   };
