@@ -117,12 +117,6 @@ export type Endabrechnung = {
   erstattungBehalten: number;
   gesamtZurueck: number;
   foerderungVomStaat: number;
-  eingezahltMitZins: number;
-  zulagenMitZins: number;
-  staatMitZins: number;
-  steuerAufEigen: number;
-  steuerAufStaat: number;
-  staatNachSteuer: number;
   staatNetto: number;
   mehrAlsEingezahlt: number;
   vergleichNormalesDepot: number;
@@ -384,25 +378,6 @@ export function berechne(eingaben: Eingaben): Ergebnis {
     : erstattungenGesamt;
   const gesamtZurueck = auszahlplanNettoGesamt + erstattungBehalten;
   const foerderungVomStaat = zulagenGesamt + erstattungenGesamt;
-  const toepfeMitZins = kapitalToepfeMitZins({
-    jahre,
-    eigenbeitrag: eingaben.eigenbeitrag,
-    wiederanlage: eingaben.erstattungWiederanlegen ? zusaetzlicheErstattung : 0,
-    jaehrlicheZulage,
-    bonusEinmalig: zulagen.bonus,
-    rendite: eingaben.rendite,
-    kosten: eingaben.kosten,
-  });
-  const auszahlFaktor =
-    kapitalMit67 > 0 ? auszahlplanBruttoGesamt / kapitalMit67 : 1;
-  const eingezahltMitZins = toepfeMitZins.eigen * auszahlFaktor;
-  const zulagenMitZins = toepfeMitZins.staatImVertrag * auszahlFaktor;
-  const staatMitZins = zulagenMitZins + erstattungBehalten;
-  const staatAnteil =
-    auszahlplanBruttoGesamt > 0 ? zulagenMitZins / auszahlplanBruttoGesamt : 0;
-  const steuerAufStaat = steuerAufDepotGesamt * staatAnteil;
-  const steuerAufEigen = steuerAufDepotGesamt - steuerAufStaat;
-  const staatNachSteuer = zulagenMitZins - steuerAufStaat;
   const zveImAlter = Math.max(
     0,
     auszahlung.gesetzlicheRenteMonat *
@@ -433,13 +408,7 @@ export function berechne(eingaben: Eingaben): Ergebnis {
     erstattungBehalten,
     gesamtZurueck,
     foerderungVomStaat,
-    eingezahltMitZins,
-    zulagenMitZins,
-    staatMitZins,
-    steuerAufEigen,
-    steuerAufStaat,
-    staatNachSteuer,
-    staatNetto: staatNachSteuer + erstattungBehalten,
+    staatNetto: foerderungVomStaat - steuerAufDepotGesamt,
     mehrAlsEingezahlt: gesamtZurueck - eigeneEinzahlung,
     vergleichNormalesDepot: kapitalUngefoerdert,
     vorteilGegenueberDepot: gesamtZurueck - kapitalUngefoerdert,
@@ -483,33 +452,6 @@ export function berechne(eingaben: Eingaben): Ergebnis {
     auszahlung,
     endabrechnung,
   };
-}
-
-function kapitalToepfeMitZins(params: {
-  jahre: number;
-  eigenbeitrag: number;
-  wiederanlage: number;
-  jaehrlicheZulage: number;
-  bonusEinmalig: number;
-  rendite: number;
-  kosten: number;
-}): { eigen: number; staatImVertrag: number } {
-  const nettoRendite = params.rendite - params.kosten;
-  let eigen = 0;
-  let staatImVertrag = 0;
-
-  for (let i = 0; i < params.jahre; i += 1) {
-    const zulagen =
-      params.jaehrlicheZulage + (i === 0 ? params.bonusEinmalig : 0);
-    eigen = Math.max(0, (eigen + params.eigenbeitrag) * (1 + nettoRendite));
-    staatImVertrag = Math.max(
-      0,
-      (staatImVertrag + Math.max(0, params.wiederanlage) + zulagen) *
-        (1 + nettoRendite),
-    );
-  }
-
-  return { eigen, staatImVertrag };
 }
 
 function teileKapital(params: {

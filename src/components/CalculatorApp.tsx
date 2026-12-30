@@ -538,132 +538,26 @@ export function CalculatorApp() {
 
       <section className="card mb-4 p-4 md:p-5">
         <h2 className="text-lg font-semibold">Lohnt sich das?</h2>
-        <p className="mt-2 text-sm leading-6 text-ink-soft">
-          Zuerst siehst du, wie viel du eingezahlt hast und wie viel der Staat
-          eingezahlt hat. Danach, was daraus mit Zins bis{" "}
-          {eingaben.auszahlplanEnde} wird. Es gibt nur ein Depot. Die Steuer
-          fällt auf die ganze Auszahlung.
-        </p>
-        <div className="mt-4 grid gap-2 md:grid-cols-2">
+        <div className="mt-4 grid gap-2 md:grid-cols-3">
           <div className="rounded-2xl bg-muted px-4 py-4">
             <p className="text-xs text-ink-soft">Selbst eingezahlt</p>
             <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight">
               {formatEuro(ergebnis.endabrechnung.eingezahlt)}
             </p>
-            <p className="mt-1 text-xs leading-5 text-ink-soft">
-              {formatEuro(eingaben.eigenbeitrag)} im Jahr über {jahre} Jahre
-            </p>
           </div>
           <div className="rounded-2xl bg-muted px-4 py-4">
             <p className="text-xs text-ink-soft">Staat hat eingezahlt</p>
             <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-staat">
-              {formatEuro(
-                eingaben.erstattungWiederanlegen
-                  ? ergebnis.endabrechnung.foerderungVomStaat
-                  : ergebnis.endabrechnung.zulagen,
-              )}
-            </p>
-            <p className="mt-1 text-xs leading-5 text-ink-soft">
-              {eingaben.erstattungWiederanlegen
-                ? `${formatEuro(ergebnis.endabrechnung.zulagen)} Zulagen und ${formatEuro(ergebnis.erstattungenGesamt)} wiederangelegte Erstattung.`
-                : ergebnis.endabrechnung.erstattungBehalten > 0
-                  ? `${formatEuro(ergebnis.endabrechnung.zulagen)} Zulagen im Vertrag. Dazu ${formatEuro(ergebnis.endabrechnung.erstattungBehalten)} Erstattung, die du schon bekommen hast.`
-                  : `${formatEuro(ergebnis.endabrechnung.zulagen)} Zulagen im Vertrag.`}
-            </p>
-          </div>
-        </div>
-        <p className="mt-4 text-sm leading-6 text-ink-soft">
-          Mit Zins bis {eingaben.auszahlplanEnde} liegen deine Einzahlung und
-          das Geld vom Staat zusammen in diesem einen Depot.
-        </p>
-        <div className="mt-2 grid gap-2 md:grid-cols-3">
-          <div className="rounded-2xl bg-muted px-4 py-4">
-            <p className="text-xs text-ink-soft">
-              Deine Einzahlung mit Zins bis {eingaben.auszahlplanEnde}
-            </p>
-            <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight">
-              {formatEuro(ergebnis.endabrechnung.eingezahltMitZins)}
-            </p>
-            <p className="mt-1 text-xs leading-5 text-ink-soft">
-              Anteil deiner Einzahlungen am Depot, brutto
+              {formatEuro(ergebnis.endabrechnung.foerderungVomStaat)}
             </p>
           </div>
           <div className="rounded-2xl bg-muted px-4 py-4">
-            <p className="text-xs text-ink-soft">
-              Anteil vom Staat mit Zins bis {eingaben.auszahlplanEnde}
-            </p>
-            <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-staat">
-              {formatEuro(ergebnis.endabrechnung.zulagenMitZins)}
-            </p>
-            <p className="mt-1 text-xs leading-5 text-ink-soft">
-              {eingaben.erstattungWiederanlegen
-                ? "Zulagen und wiederangelegte Erstattung im Depot, brutto"
-                : "Zulagen im Depot, brutto"}
-            </p>
-          </div>
-          <div className="rounded-2xl bg-muted px-4 py-4">
-            <p className="text-xs text-ink-soft">
-              Zusammen bis {eingaben.auszahlplanEnde}
-            </p>
-            <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight">
-              {formatEuro(ergebnis.endabrechnung.auszahlplanBruttoGesamt)}
-            </p>
-            <p className="mt-1 text-xs leading-5 text-ink-soft">
-              Das ganze Depot, brutto ausgezahlt
-            </p>
-          </div>
-        </div>
-        <p className="mt-4 text-sm leading-6 text-ink-soft">
-          Die Steuer kommt vom ganzen Depot. Jeder Euro wird gleich
-          besteuert. Deshalb teilen wir die Steuer nur rechnerisch auf: nach
-          dem Anteil deiner Einzahlung und nach dem Anteil vom Staat.
-        </p>
-        <div className="mt-2 grid gap-2 md:grid-cols-3">
-          <div className="rounded-2xl bg-muted px-4 py-4">
-            <p className="text-xs text-ink-soft">Steuer auf das ganze Depot</p>
+            <p className="text-xs text-ink-soft">Staat nimmt wieder</p>
             <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight">
               {formatEuro(ergebnis.endabrechnung.steuerAufDepotGesamt)}
             </p>
-            <p className="mt-1 text-xs leading-5 text-ink-soft">
-              Summe bis {eingaben.auszahlplanEnde}
-            </p>
-          </div>
-          <div className="rounded-2xl bg-muted px-4 py-4">
-            <p className="text-xs text-ink-soft">
-              Davon auf den Anteil vom Staat
-            </p>
-            <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight">
-              {formatEuro(ergebnis.endabrechnung.steuerAufStaat)}
-            </p>
-            <p className="mt-1 text-xs leading-5 text-ink-soft">
-              {formatPercent(
-                ergebnis.endabrechnung.auszahlplanBruttoGesamt > 0
-                  ? ergebnis.endabrechnung.zulagenMitZins /
-                      ergebnis.endabrechnung.auszahlplanBruttoGesamt
-                  : 0,
-              )}{" "}
-              der Steuer, weil der Anteil vom Staat so groß ist
-            </p>
-          </div>
-          <div className="rounded-2xl bg-muted px-4 py-4">
-            <p className="text-xs text-ink-soft">
-              Vom Anteil vom Staat bleiben
-            </p>
-            <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-staat">
-              {formatEuro(ergebnis.endabrechnung.staatNachSteuer)}
-            </p>
-            <p className="mt-1 text-xs leading-5 text-ink-soft">
-              {formatEuro(ergebnis.endabrechnung.zulagenMitZins)} minus{" "}
-              {formatEuro(ergebnis.endabrechnung.steuerAufStaat)} Steueranteil
-            </p>
           </div>
         </div>
-        <p className="mt-3 text-sm leading-6 text-ink-soft">
-          Von der Steuer auf das ganze Depot entfallen{" "}
-          {formatEuro(ergebnis.endabrechnung.steuerAufEigen)} auf deine
-          Einzahlung und {formatEuro(ergebnis.endabrechnung.steuerAufStaat)} auf
-          den Anteil vom Staat.
-        </p>
         <div className="mt-3 rounded-2xl border border-line bg-muted px-4 py-4">
           <p className="text-xs text-ink-soft">Unterm Strich</p>
           <p
@@ -680,15 +574,7 @@ export function CalculatorApp() {
           <p className="mt-2 text-sm leading-6 text-ink-soft">
             {ergebnis.endabrechnung.mehrAlsEingezahlt >= 0
               ? `Das sind ${formatEuro(ergebnis.endabrechnung.mehrAlsEingezahlt)} mehr als du selbst eingezahlt hast.`
-              : `Das sind ${formatEuro(Math.abs(ergebnis.endabrechnung.mehrAlsEingezahlt))} weniger als du selbst eingezahlt hast.`}{" "}
-            Gegenüber demselben eigenen Geld in einem normalen Depot:{" "}
-            {ergebnis.endabrechnung.vorteilGegenueberDepot >= 0 ? "Plus" : "Minus"}{" "}
-            {formatEuro(Math.abs(ergebnis.endabrechnung.vorteilGegenueberDepot))}
-            . Die spätere Steuer fällt auf die ganze Auszahlung, also auf deine
-            Einzahlungen, die Zulagen und die Zinsen.
-            {ergebnis.endabrechnung.erstattungBehalten > 0
-              ? ` Die ${formatEuro(ergebnis.endabrechnung.erstattungBehalten)} Steuererstattung hast du schon während der Ansparzeit bekommen. Sie steckt in den ${formatEuro(ergebnis.endabrechnung.gesamtZurueck)}. Aus dem Vertrag selbst kommen nach Steuer ${formatEuro(ergebnis.endabrechnung.auszahlplanNettoGesamt)}.`
-              : " Die Steuererstattung liegt schon im Vertrag, weil sie wieder angelegt wurde."}
+              : `Das sind ${formatEuro(Math.abs(ergebnis.endabrechnung.mehrAlsEingezahlt))} weniger als du selbst eingezahlt hast.`}
           </p>
         </div>
       </section>
