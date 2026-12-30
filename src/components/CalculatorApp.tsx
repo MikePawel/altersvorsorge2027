@@ -152,6 +152,19 @@ export function CalculatorApp() {
           {formatEuro(monatlich)} brutto im Monat · {formatEuro(monatlich * 12)} brutto im Jahr
         </p>
 
+        <div className="mt-3 max-w-xs">
+          <Field label="Gesetzliche Rente / Monat brutto">
+            <NumberField
+              value={eingaben.renteneinkommenMonat}
+              min={0}
+              onChange={(renteneinkommenMonat) => patch({ renteneinkommenMonat })}
+            />
+          </Field>
+          <p className="mt-1 text-xs leading-5 text-ink-soft">
+            Wichtig für später: Davon hängt die Einkommensteuer in der Rente ab.
+          </p>
+        </div>
+
         <details className="mt-3">
           <summary className="cursor-pointer text-sm font-medium">
             Weitere Angaben
