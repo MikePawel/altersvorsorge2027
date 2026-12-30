@@ -58,8 +58,11 @@ export function MonthlySlider({ monat, staatMonat, onChange }: Props) {
       >
         {formatEuro(wert)}
       </p>
+      <p className="mt-1 text-center text-xs text-ink-soft">
+        deine Einzahlung / Monat
+      </p>
       <p className="mt-2 text-center text-[15px] font-medium text-staat">
-        +{formatEuro(staatMonat)} vom Staat
+        +{formatEuro(staatMonat)} vom Staat / Monat
       </p>
 
       <div

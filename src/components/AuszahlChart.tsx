@@ -61,13 +61,13 @@ export function AuszahlChart({ jahre, startAlter, endeAlter }: Props) {
           fontSize="12"
           textAnchor="end"
         >
-          {endeAlter} · Rest {formatEuro(last.restAuszahlung)}
+          {endeAlter} · Rest {formatEuro(last.restAuszahlung)} brutto
         </text>
       </svg>
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-ink-soft">
         <Legend
           color="#0f7a43"
-          label={`Kapital im Topf, Start ${formatEuro(jahre[0].kapitalStart)}`}
+          label={`Kapital im Topf brutto, Start ${formatEuro(jahre[0].kapitalStart)}`}
         />
       </div>
     </div>

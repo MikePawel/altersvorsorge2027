@@ -90,7 +90,7 @@ export function GrowthChart({ punkte }: Props) {
           fontSize="12"
           textAnchor="end"
         >
-          {last.alter} · {formatEuro(last.kapital)}
+          {last.alter} · {formatEuro(last.kapital)} brutto
         </text>
       </svg>
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-ink-soft">
