@@ -544,17 +544,28 @@ export function CalculatorApp() {
             <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight">
               {formatEuro(ergebnis.endabrechnung.eingezahlt)}
             </p>
+            <p className="mt-1 text-xs leading-5 text-ink-soft">
+              {`mit Zins bis ${eingaben.auszahlplanEnde}: ${formatEuro(ergebnis.endabrechnung.eingezahltMitZins)}`}
+            </p>
           </div>
           <div className="rounded-2xl bg-muted px-4 py-4">
             <p className="text-xs text-ink-soft">Staat hat eingezahlt</p>
             <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-staat">
               {formatEuro(ergebnis.endabrechnung.foerderungVomStaat)}
             </p>
+            <p className="mt-1 text-xs leading-5 text-ink-soft">
+              {ergebnis.endabrechnung.erstattungBehalten > 0
+                ? `mit Zins bis ${eingaben.auszahlplanEnde}: ${formatEuro(ergebnis.endabrechnung.staatMitZins - ergebnis.endabrechnung.erstattungBehalten)} im Depot, dazu ${formatEuro(ergebnis.endabrechnung.erstattungBehalten)} Erstattung`
+                : `mit Zins bis ${eingaben.auszahlplanEnde}: ${formatEuro(ergebnis.endabrechnung.staatMitZins)}`}
+            </p>
           </div>
           <div className="rounded-2xl bg-muted px-4 py-4">
             <p className="text-xs text-ink-soft">Staat nimmt wieder</p>
             <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight">
               {formatEuro(ergebnis.endabrechnung.steuerAufDepotGesamt)}
+            </p>
+            <p className="mt-1 text-xs leading-5 text-ink-soft">
+              Steuer bis {eingaben.auszahlplanEnde}
             </p>
           </div>
         </div>
@@ -574,7 +585,15 @@ export function CalculatorApp() {
           <p className="mt-2 text-sm leading-6 text-ink-soft">
             {ergebnis.endabrechnung.mehrAlsEingezahlt >= 0
               ? `Das sind ${formatEuro(ergebnis.endabrechnung.mehrAlsEingezahlt)} mehr als du selbst eingezahlt hast.`
-              : `Das sind ${formatEuro(Math.abs(ergebnis.endabrechnung.mehrAlsEingezahlt))} weniger als du selbst eingezahlt hast.`}
+              : `Das sind ${formatEuro(Math.abs(ergebnis.endabrechnung.mehrAlsEingezahlt))} weniger als du selbst eingezahlt hast.`}{" "}
+            Gegenüber demselben eigenen Geld in einem normalen Depot:{" "}
+            {ergebnis.endabrechnung.vorteilGegenueberDepot >= 0 ? "Plus" : "Minus"}{" "}
+            {formatEuro(Math.abs(ergebnis.endabrechnung.vorteilGegenueberDepot))}
+            . Die spätere Steuer fällt auf die ganze Auszahlung, also auf deine
+            Einzahlungen, die Zulagen und die Zinsen.
+            {ergebnis.endabrechnung.erstattungBehalten > 0
+              ? ` Die ${formatEuro(ergebnis.endabrechnung.erstattungBehalten)} Steuererstattung hast du schon während der Ansparzeit bekommen. Sie steckt in den ${formatEuro(ergebnis.endabrechnung.gesamtZurueck)}. Aus dem Vertrag selbst kommen nach Steuer ${formatEuro(ergebnis.endabrechnung.auszahlplanNettoGesamt)}.`
+              : " Die Steuererstattung liegt schon im Vertrag, weil sie wieder angelegt wurde."}
           </p>
         </div>
       </section>
